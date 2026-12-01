@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from algrano import cli
+from algrano.channel import ChannelRunResult
 from algrano.models import NoSubtitlesError, VideoResult
 
 VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
@@ -65,11 +68,45 @@ def test_interrupt_130(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_channel_not_available(capsys):
-    assert cli.main([CHANNEL, "--limit", "5"]) == 2
+def _fake_channel(monkeypatch, **overrides):
+    calls = {}
+
+    def fake(url, **kw):
+        calls["url"] = url
+        calls.update(kw)
+        kw["log"]("[1/1] t")
+        return ChannelRunResult(
+            summarized=7,
+            no_subtitles=2,
+            failed=1,
+            index_path=Path("output/c/_indice.md"),
+            **overrides,
+        )
+
+    monkeypatch.setattr(cli, "process_channel", fake)
+    monkeypatch.setattr(cli, "default_llm", lambda timeout, model: ("llm", timeout, model))
+    return calls
+
+
+def test_channel_ok(monkeypatch, capsys):
+    calls = _fake_channel(monkeypatch)
+    assert cli.main([CHANNEL, "--limit", "5", "--lang", "en", "--refresh-summary"]) == 0
     out, err = capsys.readouterr()
-    assert out == ""
-    assert "El procesamiento de canales aún no está disponible." in err
+    assert out == "output/c/_indice.md\n"
+    assert "Resumidos: 7 · Sin subtítulos: 2 · Fallidos: 1 · Pendientes: 0" in err
+    assert "algrano: [1/1] t" in err
+    assert calls["limit"] == 5
+    assert calls["lang"] == "en"
+    assert calls["refresh_summary"] is True
+    assert str(calls["store"].root) == "output"
+
+
+def test_channel_stopped_by_provider(monkeypatch, capsys):
+    _fake_channel(monkeypatch, stopped_by_provider=True)
+    assert cli.main([CHANNEL]) == 1
+    out, err = capsys.readouterr()
+    assert out == "output/c/_indice.md\n"
+    assert "vuelve a ejecutar más tarde" in err
 
 
 def test_invalid_url(capsys):

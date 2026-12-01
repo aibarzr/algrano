@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from algrano.channel import process_channel
 from algrano.models import AlgranoError
 from algrano.pipeline import Log, default_llm, process_video
 from algrano.storage import Store
@@ -54,8 +55,30 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run_channel(args: argparse.Namespace, log: Log) -> int:
-    print("algrano: El procesamiento de canales aún no está disponible.", file=sys.stderr)
-    return 2
+    result = process_channel(
+        args.url,
+        store=Store(Path(args.output)),
+        youtube=YouTube(),
+        llm=default_llm(timeout=args.timeout, model=args.codex_model),
+        lang=args.lang,
+        refresh_summary=args.refresh_summary,
+        limit=args.limit,
+        log=log,
+    )
+    print(result.index_path)
+    print(
+        f"algrano: Resumidos: {result.summarized} · Sin subtítulos: {result.no_subtitles}"
+        f" · Fallidos: {result.failed} · Pendientes: {result.pending}",
+        file=sys.stderr,
+    )
+    if result.stopped_by_provider:
+        print(
+            "algrano: error: Codex no está disponible (límite de uso o sesión). "
+            "Los vídeos restantes quedan pendientes; vuelve a ejecutar más tarde.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 def run_video(args: argparse.Namespace, log: Log) -> int:
