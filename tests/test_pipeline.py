@@ -179,3 +179,17 @@ def test_lang_override_separate_track(tmp_path):
     assert visible.read_text() != manual
     assert "automáticos" in visible.read_text()
     assert yt.downloads == ["es-manual", "en-auto"]
+
+
+def test_old_summary_without_overview_is_reused_with_hint(tmp_path):
+    yt, llm = FakeYouTube(), FakeLLM()
+    res = run(tmp_path, yt, llm)
+    summary_json = next((tmp_path / "output").rglob("summary.json"))
+    data = json.loads(summary_json.read_text())
+    data.pop("overview")
+    summary_json.write_text(json.dumps(data))
+    logs = []
+    res = run(tmp_path, yt, llm, log=logs.append)
+    assert llm.calls == 1
+    assert "## Resumen" not in Path(res.summary_path).read_text()
+    assert any("--refresh-summary" in m for m in logs)
