@@ -1,1 +1,91 @@
 """Interfaz de línea de comandos."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from algrano.models import AlgranoError
+from algrano.pipeline import Log, default_llm, process_video
+from algrano.storage import Store
+from algrano.urls import classify_url
+from algrano.youtube import YouTube
+
+
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"no es un entero: {value!r}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError("debe ser un entero mayor o igual que 1")
+    return number
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="algrano",
+        description="Resume un vídeo de YouTube con enlaces a los momentos clave.",
+    )
+    parser.add_argument("url", help="URL de un vídeo o de un canal de YouTube")
+    parser.add_argument(
+        "--lang", help="idioma de la pista de subtítulos (por defecto es, luego en)"
+    )
+    parser.add_argument(
+        "--refresh-summary",
+        action="store_true",
+        help="vuelve a generar el resumen con la transcripción guardada",
+    )
+    parser.add_argument(
+        "--limit", type=_positive_int, help="número máximo de vídeos recientes (solo canales)"
+    )
+    parser.add_argument(
+        "--output", default="output", help="carpeta de salida (por defecto: output)"
+    )
+    parser.add_argument("--codex-model", help="modelo que usará Codex CLI")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=600,
+        help="tiempo límite de cada llamada a Codex, en segundos (por defecto: 600)",
+    )
+    return parser
+
+
+def run_channel(args: argparse.Namespace, log: Log) -> int:
+    print("algrano: El procesamiento de canales aún no está disponible.", file=sys.stderr)
+    return 2
+
+
+def run_video(args: argparse.Namespace, log: Log) -> int:
+    if args.limit is not None:
+        log("aviso: --limit solo se aplica a canales; se ignora.")
+    result = process_video(
+        args.url,
+        store=Store(Path(args.output)),
+        youtube=YouTube(),
+        llm=default_llm(timeout=args.timeout, model=args.codex_model),
+        lang=args.lang,
+        refresh_summary=args.refresh_summary,
+        log=log,
+    )
+    print(result.summary_path)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    def log(message: str) -> None:
+        print(f"algrano: {message}", file=sys.stderr)
+
+    try:
+        kind = classify_url(args.url)
+        return run_video(args, log) if kind == "video" else run_channel(args, log)
+    except AlgranoError as error:
+        print(f"algrano: error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("algrano: interrumpido.", file=sys.stderr)
+        return 130

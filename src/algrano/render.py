@@ -2,7 +2,54 @@
 
 from __future__ import annotations
 
-from algrano.models import Summary, Transcript
+from algrano.models import Point, Segment, Summary, Transcript
+from algrano.urls import timestamp_url
+
+_AUTO_WARNING = "> Aviso: resumen basado en subtítulos automáticos; pueden contener errores."
+
+
+def format_timestamp(ms: int) -> str:
+    """m:ss, o h:mm:ss si ≥ 1 h. Trunca a segundos enteros (ms // 1000)."""
+    total = max(ms, 0) // 1000
+    hours, rest = divmod(total, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes}:{seconds:02d}"
+
+
+def _cited_segments(transcript: Transcript, point: Point) -> list[Segment]:
+    by_id = {segment.id: segment for segment in transcript.segments}
+    found = {
+        by_id[segment_id].id: by_id[segment_id]
+        for segment_id in point.segment_ids
+        if segment_id in by_id
+    }
+    return sorted(found.values(), key=lambda segment: (segment.start_ms, segment.id))
+
+
+CLUSTER_GAP_MS = 30_000  # segmentos citados a menos de 30 s comparten un único enlace
+
+
+def _link_starts(segments: list[Segment]) -> list[Segment]:
+    """Primer segmento de cada grupo de citas cercanas en el tiempo."""
+    starts: list[Segment] = []
+    previous: Segment | None = None
+    for segment in segments:
+        if previous is None or segment.start_ms - previous.start_ms > CLUSTER_GAP_MS:
+            starts.append(segment)
+        previous = segment
+    return starts
+
+
+def _render_point(transcript: Transcript, point: Point) -> str:
+    links = [
+        f"[{format_timestamp(segment.start_ms)}]({timestamp_url(transcript.url, segment.start_ms)})"
+        for segment in _link_starts(_cited_segments(transcript, point))
+    ]
+    if not links:
+        return point.text
+    return f"{point.text} ({', '.join(links)})"
 
 
 def render_markdown(transcript: Transcript, summary: Summary) -> str:
@@ -22,4 +69,27 @@ def render_markdown(transcript: Transcript, summary: Summary) -> str:
     - <texto> ([mm:ss](...))
     Los enlaces usan urls.timestamp_url con start_ms de cada segmento citado, en orden de tiempo.
     Formato de tiempo: m:ss, o h:mm:ss si ≥ 1 h."""
-    raise NotImplementedError
+    title = " ".join(transcript.title.splitlines()).strip()
+    origin_label = "manual" if transcript.origin == "manual" else "automática"
+
+    header = [
+        f"# {title}",
+        f"- Vídeo: {transcript.url}\n- Pista: {transcript.lang} · {origin_label}",
+    ]
+    if transcript.origin == "auto":
+        header.append(_AUTO_WARNING)
+
+    blocks = ["\n\n".join(header)]
+    blocks.append(f"## Idea central\n{summary.central_idea}")
+
+    key_points = "\n".join(
+        f"{number}. {_render_point(transcript, point)}"
+        for number, point in enumerate(summary.key_points, start=1)
+    )
+    blocks.append(f"## Puntos clave\n{key_points}" if key_points else "## Puntos clave")
+
+    if summary.examples:
+        examples = "\n".join(f"- {_render_point(transcript, point)}" for point in summary.examples)
+        blocks.append(f"## Ejemplos\n{examples}")
+
+    return "\n\n".join(blocks) + "\n"

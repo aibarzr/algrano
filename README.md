@@ -1,16 +1,35 @@
 # AlGrano
 
-AlGrano es un proyecto personal para convertir una URL de YouTube en un resumen con enlaces a los momentos clave del vídeo.
+AlGrano convierte una URL de YouTube en un resumen en español con enlaces a los momentos clave del vídeo. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
-El repositorio contiene el esqueleto del paquete y el [diseño del MVP](ARCHITECTURE.md). La descarga de subtítulos y la generación de resúmenes están pendientes de implementación.
+## Requisitos
 
-## Desarrollo local
+- [uv](https://docs.astral.sh/uv/) (Python 3.12).
+- [Codex CLI](https://developers.openai.com/codex) instalado y con sesión iniciada (`codex login`). Los resúmenes consumen el plan de tu cuenta.
 
-Necesitas [uv](https://docs.astral.sh/uv/). El proyecto usa Python 3.12 en desarrollo.
+## Uso
 
 ```sh
 uv sync --locked
-uv run --locked algrano
+uv run algrano 'https://www.youtube.com/watch?v=VIDEO_ID'
+uv run algrano 'https://youtu.be/VIDEO_ID' --lang en --refresh-summary
 ```
 
-El comando actual muestra un mensaje de arranque. Cuando se implemente el MVP, aceptará una URL y guardará el resumen en Markdown junto a la transcripción local.
+El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-de-ia.md`. El progreso y los errores van a la salida de error.
+
+| Opción | Efecto |
+|---|---|
+| `--lang CODIGO` | Idioma de la pista de subtítulos. Por defecto busca español y luego inglés, prefiriendo pistas manuales. |
+| `--refresh-summary` | Regenera el resumen con la transcripción guardada. |
+| `--output DIR` | Carpeta de salida (por defecto `output/`). |
+| `--codex-model MODELO` | Modelo que usa Codex. |
+| `--timeout SEGUNDOS` | Tiempo límite por llamada a Codex (por defecto 600). |
+
+Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se reutilizan en ejecuciones posteriores.
+
+## Desarrollo
+
+```sh
+uv run pytest
+uv run ruff check && uv run ruff format --check
+```
