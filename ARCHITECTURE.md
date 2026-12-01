@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Convertir la URL de un vídeo en un resumen breve que permita decidir qué fragmentos merece la pena ver. Cada punto importante debe poder comprobarse en un momento concreto del vídeo.
+Convertir la URL de un vídeo en un resumen breve que permita decidir qué fragmentos merece la pena ver, y en un resumen desarrollado que explique el contenido sin necesidad de verlo. Cada punto importante debe poder comprobarse en un momento concreto del vídeo.
 
 El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA fue Codex CLI con una cuenta autenticada; ahora hay varias (Codex CLI, Claude Code y Antigravity), elegibles por configuración o con `--harness`. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper, otras plataformas y la interfaz gráfica quedan para después de validar el flujo.
 
@@ -30,7 +30,7 @@ Transformar el JSON3 de YouTube en segmentos ordenados con un ID estable dentro 
 
 ### 3. Generar y validar el resumen
 
-Invocar el harness elegido como subproceso, con un esquema JSON para la respuesta. El prompt incluye segmentos numerados, pide una idea central, hasta cinco puntos clave y ejemplos concretos cuando estén presentes. Pide IDs de segmento para respaldar los puntos y ejemplos y que el modelo atribuya al vídeo sus afirmaciones.
+Invocar el harness elegido como subproceso, con un esquema JSON para la respuesta. El prompt incluye segmentos numerados, pide una idea central, un resumen desarrollado de tres a seis párrafos en el orden del vídeo (argumentos, datos y conclusiones), hasta cinco puntos clave y ejemplos concretos cuando estén presentes. Pide IDs de segmento para respaldar los puntos y ejemplos y que el modelo atribuya al vídeo sus afirmaciones.
 
 Cada harness es un adaptador en `src/algrano/harnesses/`, con su propio comando:
 
@@ -44,7 +44,7 @@ Los segmentos enviados se procesan según el harness: con Codex, en OpenAI; con 
 
 El harness, el modelo, el esfuerzo de razonamiento (`-c model_reasoning_effort=...` en Codex) y el tiempo límite se resuelven con una configuración en capas: `algrano.toml` < `.env` < variables de entorno < flags del comando. Si no se indica modelo ni esfuerzo, se usan los valores por defecto de cada CLI.
 
-Para vídeos que excedan el presupuesto de entrada, dividir por límites de segmento, extraer puntos con sus IDs por bloque y sintetizar esos resultados en una segunda pasada. Conservar los IDs originales para que los enlaces sigan apuntando al vídeo completo.
+Para vídeos que excedan el presupuesto de entrada, dividir por límites de segmento, extraer puntos y resúmenes parciales con sus IDs por bloque y sintetizar esos resultados en una segunda pasada, que fusiona los resúmenes parciales en el resumen desarrollado. Conservar los IDs originales para que los enlaces sigan apuntando al vídeo completo.
 
 Validar el resultado y rechazar las referencias a segmentos inexistentes. Generar los enlaces en Python usando la URL canónica y los segundos de inicio del segmento. Comprobar la correspondencia entre afirmación y fragmento durante las pruebas de calidad.
 
@@ -68,7 +68,7 @@ output/
 
 Convertir los nombres a minúsculas, quitar las tildes y unir las palabras con guiones. Guardar los IDs de YouTube y los slugs asignados en los metadatos locales para reutilizar las rutas al cambiar un título o el nombre del canal. Si dos canales o dos vídeos del mismo canal generan el mismo slug, asignar al segundo un sufijo numérico estable, como `video-guay-de-ia-2.md`. Si el nombre no genera un slug válido, usar `canal` o `video` con la misma regla de colisiones.
 
-Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, idea central, puntos clave y ejemplos disponibles. Señalar cuándo la pista es automática. Guardar las transcripciones y los resúmenes por pista en `.algrano/` para reutilizarlos en ejecuciones posteriores. El Markdown visible corresponde a la última pista procesada o reutilizada con éxito. Escribir cada archivo completo en un temporal y sustituir el destino de forma atómica. Si falla el proveedor, conservar la transcripción y cualquier resumen previo válido. Git ignora `output/`.
+Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, idea central, resumen desarrollado, puntos clave y ejemplos disponibles. Un `summary.json` anterior sin `overview` se sigue cargando; la sección se omite y la CLI sugiere `--refresh-summary` para regenerarlo. Señalar cuándo la pista es automática. Guardar las transcripciones y los resúmenes por pista en `.algrano/` para reutilizarlos en ejecuciones posteriores. El Markdown visible corresponde a la última pista procesada o reutilizada con éxito. Escribir cada archivo completo en un temporal y sustituir el destino de forma atómica. Si falla el proveedor, conservar la transcripción y cualquier resumen previo válido. Git ignora `output/`.
 
 ## Organización del código
 
