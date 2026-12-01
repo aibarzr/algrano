@@ -1,0 +1,17 @@
+[project]
+name = "algrano"
+version = "0.1.0"
+description = "Resúmenes de vídeos con enlaces a los momentos clave"
+readme = "README.md"
+authors = [
+    { name = "Alejandro Ibarz", email = "hola@alexibarz.es" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+algrano = "algrano:main"
+
+[build-system]
+requires = ["uv_build>=0.11.6,<0.12.0"]
+build-backend = "uv_build"
