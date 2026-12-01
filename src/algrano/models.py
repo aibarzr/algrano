@@ -140,6 +140,7 @@ class Summary:
     central_idea: str
     key_points: list[Point]  # máximo 5
     examples: list[Point] = field(default_factory=list)
+    overview: list[Point] = field(default_factory=list)  # párrafos del resumen detallado
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -150,6 +151,7 @@ class Summary:
             central_idea=data["central_idea"],
             key_points=[Point(**p) for p in data.get("key_points", [])],
             examples=[Point(**p) for p in data.get("examples", [])],
+            overview=[Point(**p) for p in data.get("overview", [])],
         )
 
 

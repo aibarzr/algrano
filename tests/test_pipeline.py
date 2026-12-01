@@ -54,6 +54,7 @@ class FakeLLM:
         return {
             "central_idea": f"Idea {self.calls}",
             "key_points": [{"text": "Punto", "segment_ids": [1]}],
+            "overview": [{"text": "Párrafo", "segment_ids": [1]}],
             "examples": [],
         }
 

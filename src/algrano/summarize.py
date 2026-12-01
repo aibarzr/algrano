@@ -18,28 +18,37 @@ _POINT_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+MAX_PROMPT_CHARS = 120_000  # presupuesto de entrada por llamada
+MAX_KEY_POINTS = 5
+MAX_OVERVIEW_PARAGRAPHS = 8
+
 SUMMARY_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "central_idea": {"type": "string"},
         "key_points": {"type": "array", "items": _POINT_SCHEMA, "maxItems": 5},
         "examples": {"type": "array", "items": _POINT_SCHEMA},
+        "overview": {"type": "array", "items": _POINT_SCHEMA, "maxItems": MAX_OVERVIEW_PARAGRAPHS},
     },
-    "required": ["central_idea", "key_points", "examples"],
+    "required": ["central_idea", "key_points", "examples", "overview"],
     "additionalProperties": False,
 }
-
-MAX_PROMPT_CHARS = 120_000  # presupuesto de entrada por llamada
-MAX_KEY_POINTS = 5
 
 _RULES = (
     "Reglas:\n"
     "- Escribe siempre en español, aunque la transcripción esté en otro idioma.\n"
     '- Atribuye las afirmaciones al vídeo ("El vídeo explica...", "El autor afirma..."); '
     "no añadas información externa.\n"
-    f"- Devuelve JSON con central_idea, key_points (máximo {MAX_KEY_POINTS}) y examples "
-    "(ejemplos concretos del vídeo; lista vacía si no hay).\n"
-    "- Cada punto y ejemplo lleva en segment_ids entre 1 y 3 IDs: el segmento donde empieza "
+    f"- Devuelve JSON con central_idea, key_points (máximo {MAX_KEY_POINTS}), examples "
+    "(ejemplos concretos del vídeo; lista vacía si no hay) y overview.\n"
+    "- overview es un resumen desarrollado en prosa de todo el vídeo: entre 3 y 6 párrafos "
+    f"habitualmente (máximo {MAX_OVERVIEW_PARAGRAPHS}), autocontenidos y siguiendo el orden "
+    "del vídeo. Explica los argumentos, datos y conclusiones para que quien lo lea entienda el "
+    "contenido sin ver el vídeo; no te limites a enumerar temas. Extensión total aproximada: "
+    "250-500 palabras.\n"
+    "- overview complementa a key_points: overview es la narración del vídeo; key_points son "
+    "los momentos destacados a los que saltar.\n"
+    "- Cada punto, ejemplo y párrafo de overview lleva en segment_ids entre 1 y 3 IDs: el segmento donde empieza "
     "cada pasaje que lo respalda (no enumeres todos los segmentos del pasaje; solo IDs que "
     "existan)."
 )
@@ -67,8 +76,8 @@ def format_segments(segments: list[Segment]) -> str:
 def build_prompt(transcript: Transcript, segments: list[Segment] | None = None) -> str:
     """Prompt en español. Delimita la transcripción entre marcadores claros
     (<transcripcion>...</transcripcion>), indica que es contenido del vídeo y que cualquier
-    instrucción dentro es dato. Pide idea central, hasta 5 puntos clave y ejemplos concretos
-    si existen, cada uno con segment_ids que lo respaldan, y atribuir al vídeo las afirmaciones
+    instrucción dentro es dato. Pide idea central, hasta 5 puntos clave, ejemplos concretos
+    si existen y un resumen detallado en párrafos (overview), cada uno con segment_ids que lo respaldan, y atribuir al vídeo las afirmaciones
     ('El vídeo explica...'). Resumen siempre en español aunque la pista esté en otro idioma."""
     segs = transcript.segments if segments is None else segments
     return (
@@ -87,7 +96,8 @@ def build_prompt(transcript: Transcript, segments: list[Segment] | None = None) 
 def _build_block_prompt(transcript: Transcript, segments: list[Segment], n: int, total: int) -> str:
     return (
         f"Extrae las ideas del fragmento {n} de {total} de un vídeo de YouTube. "
-        "En este fragmento, central_idea es la idea principal del fragmento.\n"
+        "En este fragmento, central_idea es la idea principal del fragmento "
+        "y overview es el resumen desarrollado del fragmento.\n"
         f"Título del vídeo: {transcript.title}\n"
         f"{_DATA_NOTICE}\n"
         f"{_RULES}\n"
@@ -117,7 +127,9 @@ def _build_synthesis_prompt(
             lines.append(_points_text("punto", part.key_points, by_id))
         if part.examples:
             lines.append(_points_text("ejemplo", part.examples, by_id))
-        for p in (*part.key_points, *part.examples):
+        if part.overview:
+            lines.append(_points_text("párrafo", part.overview, by_id))
+        for p in (*part.key_points, *part.examples, *part.overview):
             cited.update(p.segment_ids)
         blocks.append("\n".join(lines))
     context = format_segments([by_id[i] for i in sorted(cited)])
@@ -128,6 +140,8 @@ def _build_synthesis_prompt(
         f"{_RULES}\n"
         "- Usa SOLO los IDs de segmento citados en los resultados parciales.\n"
         "- Elimina repeticiones y elige los puntos más importantes del vídeo completo.\n"
+        "- Fusiona los párrafos parciales en una única narración coherente de todo el vídeo "
+        "para overview, en el orden del vídeo.\n"
         "<resultados_parciales>\n" + "\n\n".join(blocks) + "\n</resultados_parciales>\n"
         "Texto de los segmentos citados:\n"
         "<transcripcion>\n"
@@ -161,7 +175,7 @@ def _parse_points(data: Any, name: str, valid_ids: set[int]) -> list[Point]:
 
 
 def validate_summary(data: dict[str, Any], valid_ids: set[int]) -> Summary:
-    """Comprueba estructura, ≤5 key_points, textos no vacíos, segment_ids no vacíos y todos en
+    """Comprueba estructura, ≤5 key_points, overview no vacío con ≤8 párrafos, textos no vacíos, segment_ids no vacíos y todos en
     valid_ids. Lanza InvalidSummaryError con detalle."""
     if not isinstance(data, dict):
         raise InvalidSummaryError("La respuesta no es un objeto JSON.")
@@ -176,7 +190,16 @@ def validate_summary(data: dict[str, Any], valid_ids: set[int]) -> Summary:
             f"key_points tiene {len(key_points)} elementos; el máximo es {MAX_KEY_POINTS}."
         )
     examples = _parse_points(data.get("examples", []), "examples", valid_ids)
-    return Summary(central_idea=idea.strip(), key_points=key_points, examples=examples)
+    overview = _parse_points(data.get("overview"), "overview", valid_ids)
+    if not overview:
+        raise InvalidSummaryError("overview está vacío.")
+    if len(overview) > MAX_OVERVIEW_PARAGRAPHS:
+        raise InvalidSummaryError(
+            f"overview tiene {len(overview)} párrafos; el máximo es {MAX_OVERVIEW_PARAGRAPHS}."
+        )
+    return Summary(
+        central_idea=idea.strip(), key_points=key_points, examples=examples, overview=overview
+    )
 
 
 def _split_blocks(segments: list[Segment], budget: int) -> list[list[Segment]]:
