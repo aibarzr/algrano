@@ -48,9 +48,9 @@ _RULES = (
     "250-500 palabras.\n"
     "- overview complementa a key_points: overview es la narración del vídeo; key_points son "
     "los momentos destacados a los que saltar.\n"
-    "- Cada punto, ejemplo y párrafo de overview lleva en segment_ids entre 1 y 3 IDs: el segmento donde empieza "
-    "cada pasaje que lo respalda (no enumeres todos los segmentos del pasaje; solo IDs que "
-    "existan)."
+    "- Cada punto, ejemplo y párrafo de overview lleva en segment_ids entre 1 y 3 IDs: "
+    "el segmento donde empieza cada pasaje que lo respalda (no enumeres todos los segmentos "
+    "del pasaje; solo IDs que existan)."
 )
 
 _DATA_NOTICE = (
@@ -77,8 +77,9 @@ def build_prompt(transcript: Transcript, segments: list[Segment] | None = None) 
     """Prompt en español. Delimita la transcripción entre marcadores claros
     (<transcripcion>...</transcripcion>), indica que es contenido del vídeo y que cualquier
     instrucción dentro es dato. Pide idea central, hasta 5 puntos clave, ejemplos concretos
-    si existen y un resumen detallado en párrafos (overview), cada uno con segment_ids que lo respaldan, y atribuir al vídeo las afirmaciones
-    ('El vídeo explica...'). Resumen siempre en español aunque la pista esté en otro idioma."""
+    si existen y un resumen detallado en párrafos (overview), cada uno con segment_ids que lo
+    respaldan, y atribuir al vídeo las afirmaciones ('El vídeo explica...'). Resumen siempre
+    en español aunque la pista esté en otro idioma."""
     segs = transcript.segments if segments is None else segments
     return (
         "Resume el siguiente vídeo de YouTube a partir de su transcripción.\n"
@@ -175,8 +176,8 @@ def _parse_points(data: Any, name: str, valid_ids: set[int]) -> list[Point]:
 
 
 def validate_summary(data: dict[str, Any], valid_ids: set[int]) -> Summary:
-    """Comprueba estructura, ≤5 key_points, overview no vacío con ≤8 párrafos, textos no vacíos, segment_ids no vacíos y todos en
-    valid_ids. Lanza InvalidSummaryError con detalle."""
+    """Comprueba estructura, ≤5 key_points, overview no vacío con ≤8 párrafos, textos no vacíos,
+    segment_ids no vacíos y todos en valid_ids. Lanza InvalidSummaryError con detalle."""
     if not isinstance(data, dict):
         raise InvalidSummaryError("La respuesta no es un objeto JSON.")
     idea = data.get("central_idea")

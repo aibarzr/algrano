@@ -63,7 +63,7 @@ def render_markdown(transcript: Transcript, summary: Summary) -> str:
     ## Idea central
     <central_idea>
 
-    ## Resumen   (solo si hay; un párrafo por punto del resumen detallado, separados por línea en blanco)
+    ## Resumen   (solo si hay; un párrafo por punto de overview, separados por línea en blanco)
     <texto> ([mm:ss](<timestamp_url>), ...)
 
     ## Puntos clave
