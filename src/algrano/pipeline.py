@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
-from algrano.codex import LLM, run_codex
+from algrano.harnesses import LLM
 from algrano.models import NoSubtitlesError, Summary, Transcript, VideoResult
 from algrano.render import render_markdown
 from algrano.storage import (
@@ -25,13 +24,6 @@ from algrano.urls import parse_video_url
 from algrano.youtube import YouTube, select_track
 
 Log = Callable[[str], None]
-
-
-def default_llm(
-    timeout: float = 600, model: str | None = None, reasoning_effort: str | None = None
-) -> LLM:
-    """LLM basado en Codex CLI."""
-    return partial(run_codex, timeout=timeout, model=model, reasoning_effort=reasoning_effort)
 
 
 def _load_transcript(track_dir, meta, track, youtube: YouTube, log: Log) -> Transcript:
@@ -87,7 +79,7 @@ def process_video(
         log("Reutilizando resumen")
         summary = Summary.from_dict(existing)
     else:
-        log("Generando resumen con Codex…")
+        log("Generando resumen…")
         summary = summarize(transcript, llm, log=log)
         write_json(summary_json_path(tdir), summary.to_dict())
 

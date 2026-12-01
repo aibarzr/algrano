@@ -7,12 +7,18 @@ import sys
 from pathlib import Path
 
 from algrano.channel import process_channel
-from algrano.config import REASONING_EFFORTS, Settings, load_settings
+from algrano.config import Settings, load_settings
+from algrano.harnesses import HARNESSES, get_harness, make_llm
 from algrano.models import AlgranoError
-from algrano.pipeline import Log, default_llm, process_video
+from algrano.pipeline import Log, process_video
 from algrano.storage import Store
 from algrano.urls import classify_url
 from algrano.youtube import YouTube
+
+_ALL_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
+REASONING_EFFORTS = tuple(
+    e for e in _ALL_EFFORTS if any(e in h.efforts for h in HARNESSES.values())
+)
 
 
 def _positive_int(value: str) -> int:
@@ -56,23 +62,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--output", default="output", help="carpeta de salida (por defecto: output)"
     )
     parser.add_argument(
+        "--harness",
+        choices=tuple(HARNESSES),
+        help="CLI de agente que genera el resumen (por defecto: codex)",
+    )
+    parser.add_argument(
         "--model",
         "--codex-model",
         dest="model",
-        help="modelo que usará Codex CLI",
+        help="modelo que usará el harness activo",
     )
     parser.add_argument(
         "--reasoning-effort",
         "--reasoning",
         dest="reasoning_effort",
         choices=REASONING_EFFORTS,
-        help="esfuerzo de razonamiento de Codex",
+        help="esfuerzo de razonamiento (los valores admitidos dependen del harness)",
     )
     parser.add_argument(
         "--timeout",
         type=_positive_float,
         default=None,
-        help="tiempo límite de cada llamada a Codex, en segundos "
+        help="tiempo límite de cada llamada al harness, en segundos "
         "(sobrescribe la configuración; por defecto: 600)",
     )
     parser.add_argument(
@@ -81,20 +92,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _llm(settings: Settings):
-    return default_llm(
-        timeout=settings.timeout,
-        model=settings.model,
-        reasoning_effort=settings.reasoning_effort,
-    )
-
-
 def run_channel(args: argparse.Namespace, settings: Settings, log: Log) -> int:
     result = process_channel(
         args.url,
         store=Store(Path(args.output)),
         youtube=YouTube(),
-        llm=_llm(settings),
+        llm=make_llm(settings),
         lang=args.lang,
         refresh_summary=args.refresh_summary,
         limit=args.limit,
@@ -108,7 +111,8 @@ def run_channel(args: argparse.Namespace, settings: Settings, log: Log) -> int:
     )
     if result.stopped_by_provider:
         print(
-            "algrano: error: Codex no está disponible (límite de uso o sesión). "
+            f"algrano: error: {get_harness(settings.harness).label} no está disponible "
+            "(límite de uso o sesión). "
             "Los vídeos restantes quedan pendientes; vuelve a ejecutar más tarde.",
             file=sys.stderr,
         )
@@ -123,7 +127,7 @@ def run_video(args: argparse.Namespace, settings: Settings, log: Log) -> int:
         args.url,
         store=Store(Path(args.output)),
         youtube=YouTube(),
-        llm=_llm(settings),
+        llm=make_llm(settings),
         lang=args.lang,
         refresh_summary=args.refresh_summary,
         log=log,
@@ -139,15 +143,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"algrano: {message}", file=sys.stderr)
 
     try:
-        settings = load_settings(Path(args.config) if args.config else None).override(
+        settings = load_settings(Path(args.config) if args.config else None)
+        for warning in settings.warnings:
+            print(f"algrano: {warning}", file=sys.stderr)
+        settings = settings.override(
+            harness=args.harness,
             model=args.model,
             reasoning_effort=args.reasoning_effort,
             timeout=args.timeout,
         )
         kind = classify_url(args.url)
+        active = settings.active()
+        label = get_harness(active.harness).label
         log(
-            f"Modelo: {settings.model or 'por defecto de Codex'}"
-            f" · Razonamiento: {settings.reasoning_effort or 'por defecto de Codex'}"
+            f"Harness: {label}"
+            f" · Modelo: {active.model or f'por defecto de {label}'}"
+            f" · Razonamiento: {active.reasoning_effort or f'por defecto de {label}'}"
         )
         if kind == "video":
             return run_video(args, settings, log)

@@ -11,7 +11,7 @@ from algrano.models import (
     Track,
     VideoMeta,
 )
-from algrano.pipeline import default_llm, process_video
+from algrano.pipeline import process_video
 from algrano.storage import Store
 
 FIX = Path(__file__).parent / "fixtures"
@@ -178,7 +178,3 @@ def test_lang_override_separate_track(tmp_path):
     assert visible.read_text() != manual
     assert "automáticos" in visible.read_text()
     assert yt.downloads == ["es-manual", "en-auto"]
-
-
-def test_default_llm_callable():
-    assert callable(default_llm(timeout=5, model="m"))

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from algrano.codex import LLM
+from algrano.harnesses import LLM
 from algrano.models import InvalidSummaryError, Point, Segment, Summary, Transcript
 
 _POINT_SCHEMA: dict[str, Any] = {
