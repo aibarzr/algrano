@@ -45,7 +45,7 @@ timeout = 600
 
 [codex]
 # model = "gpt-5.5"
-# reasoning_effort = "medium"   # minimal | low | medium | high | xhigh
+# reasoning_effort = "medium"   # low | medium | high | xhigh | max
 # timeout = 600                 # sobrescribe el timeout global para este harness
 # bin = "codex"                 # ruta o nombre del ejecutable
 
@@ -60,7 +60,7 @@ timeout = 600
 # bin = "agy"
 ```
 
-Los niveles de `reasoning_effort` dependen del harness: Codex admite `minimal`, `low`, `medium`, `high` y `xhigh`; Claude Code y Antigravity admiten `low`, `medium`, `high`, `xhigh` y `max`. Antigravity no acepta el esfuerzo con todos los modelos; en ese caso, el nivel puede ir en el nombre del modelo.
+Los tres harness admiten los niveles de `reasoning_effort` `low`, `medium`, `high`, `xhigh` y `max`. Antigravity no acepta el esfuerzo con todos los modelos; en ese caso, el nivel puede ir en el nombre del modelo.
 
 Para ajustes locales, copia `.env.example` a `.env` y descomenta las variables que quieras cambiar. También se pueden definir como variables de entorno:
 

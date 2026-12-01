@@ -14,7 +14,7 @@ class CodexHarness(Harness):
     name = "codex"
     label = "Codex"
     default_bin = "codex"
-    efforts = ("minimal", "low", "medium", "high", "xhigh")
+    efforts = ("low", "medium", "high", "xhigh", "max")
 
     def build(
         self,

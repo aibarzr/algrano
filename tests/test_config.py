@@ -117,7 +117,7 @@ def test_legacy_alias_from_dotenv_and_specific_wins(tmp_path):
 
 def test_legacy_effort_validated_for_codex(tmp_path):
     with pytest.raises(ConfigError, match="ALGRANO_REASONING_EFFORT"):
-        load(tmp_path, env={"ALGRANO_REASONING_EFFORT": "max"})
+        load(tmp_path, env={"ALGRANO_REASONING_EFFORT": "minimal"})
 
 
 def test_timeout_precedence(tmp_path):
@@ -147,14 +147,16 @@ def test_override_harness_applies_flags_to_new_active():
 def test_override_invalid_effort_for_active_harness():
     with pytest.raises(ConfigError, match="claude no admite 'minimal'.*low, medium"):
         Settings().override(harness="claude", reasoning_effort="minimal")
-    with pytest.raises(ConfigError, match="codex no admite 'max'"):
-        Settings().override(reasoning_effort="max")
+    with pytest.raises(ConfigError, match="codex no admite 'minimal'"):
+        Settings().override(reasoning_effort="minimal")
+    assert Settings().override(reasoning_effort="max").active().reasoning_effort == "max"
 
 
-def test_override_harness_revalidates_table_effort(tmp_path):
-    s = load(tmp_path, toml='[codex]\nreasoning_effort = "minimal"\n')
-    with pytest.raises(ConfigError, match="codex no admite 'max'"):
-        s.override(harness="codex", reasoning_effort="max")
+def test_override_harness_keeps_tables_separate(tmp_path):
+    s = load(tmp_path, toml='[codex]\nreasoning_effort = "high"\n')
+    assert s.override(harness="claude", reasoning_effort="max").table("codex").reasoning_effort == (
+        "high"
+    )
     # El esfuerzo de otra tabla no afecta al harness activo.
     assert s.override(harness="claude").active().reasoning_effort is None
 

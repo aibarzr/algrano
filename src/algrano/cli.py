@@ -15,7 +15,7 @@ from algrano.storage import Store
 from algrano.urls import classify_url
 from algrano.youtube import YouTube
 
-_ALL_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
+_ALL_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 REASONING_EFFORTS = tuple(
     e for e in _ALL_EFFORTS if any(e in h.efforts for h in HARNESSES.values())
 )
