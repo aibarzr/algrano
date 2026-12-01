@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from algrano.channel import process_channel
+from algrano.config import REASONING_EFFORTS, Settings, load_settings
 from algrano.models import AlgranoError
 from algrano.pipeline import Log, default_llm, process_video
 from algrano.storage import Store
@@ -21,6 +22,16 @@ def _positive_int(value: str) -> int:
         raise argparse.ArgumentTypeError(f"no es un entero: {value!r}") from None
     if number < 1:
         raise argparse.ArgumentTypeError("debe ser un entero mayor o igual que 1")
+    return number
+
+
+def _positive_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"no es un número: {value!r}") from None
+    if not number > 0:
+        raise argparse.ArgumentTypeError("debe ser un número mayor que 0")
     return number
 
 
@@ -44,22 +55,46 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output", default="output", help="carpeta de salida (por defecto: output)"
     )
-    parser.add_argument("--codex-model", help="modelo que usará Codex CLI")
+    parser.add_argument(
+        "--model",
+        "--codex-model",
+        dest="model",
+        help="modelo que usará Codex CLI",
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        "--reasoning",
+        dest="reasoning_effort",
+        choices=REASONING_EFFORTS,
+        help="esfuerzo de razonamiento de Codex",
+    )
     parser.add_argument(
         "--timeout",
-        type=float,
-        default=600,
-        help="tiempo límite de cada llamada a Codex, en segundos (por defecto: 600)",
+        type=_positive_float,
+        default=None,
+        help="tiempo límite de cada llamada a Codex, en segundos "
+        "(sobrescribe la configuración; por defecto: 600)",
+    )
+    parser.add_argument(
+        "--config", help="ruta del archivo TOML de configuración (por defecto: algrano.toml)"
     )
     return parser
 
 
-def run_channel(args: argparse.Namespace, log: Log) -> int:
+def _llm(settings: Settings):
+    return default_llm(
+        timeout=settings.timeout,
+        model=settings.model,
+        reasoning_effort=settings.reasoning_effort,
+    )
+
+
+def run_channel(args: argparse.Namespace, settings: Settings, log: Log) -> int:
     result = process_channel(
         args.url,
         store=Store(Path(args.output)),
         youtube=YouTube(),
-        llm=default_llm(timeout=args.timeout, model=args.codex_model),
+        llm=_llm(settings),
         lang=args.lang,
         refresh_summary=args.refresh_summary,
         limit=args.limit,
@@ -81,14 +116,14 @@ def run_channel(args: argparse.Namespace, log: Log) -> int:
     return 0
 
 
-def run_video(args: argparse.Namespace, log: Log) -> int:
+def run_video(args: argparse.Namespace, settings: Settings, log: Log) -> int:
     if args.limit is not None:
         log("aviso: --limit solo se aplica a canales; se ignora.")
     result = process_video(
         args.url,
         store=Store(Path(args.output)),
         youtube=YouTube(),
-        llm=default_llm(timeout=args.timeout, model=args.codex_model),
+        llm=_llm(settings),
         lang=args.lang,
         refresh_summary=args.refresh_summary,
         log=log,
@@ -104,8 +139,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"algrano: {message}", file=sys.stderr)
 
     try:
+        settings = load_settings(Path(args.config) if args.config else None).override(
+            model=args.model,
+            reasoning_effort=args.reasoning_effort,
+            timeout=args.timeout,
+        )
         kind = classify_url(args.url)
-        return run_video(args, log) if kind == "video" else run_channel(args, log)
+        log(
+            f"Modelo: {settings.model or 'por defecto de Codex'}"
+            f" · Razonamiento: {settings.reasoning_effort or 'por defecto de Codex'}"
+        )
+        if kind == "video":
+            return run_video(args, settings, log)
+        return run_channel(args, settings, log)
     except AlgranoError as error:
         print(f"algrano: error: {error}", file=sys.stderr)
         return 1

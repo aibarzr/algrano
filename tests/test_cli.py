@@ -12,6 +12,14 @@ VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 CHANNEL = "https://www.youtube.com/@canal"
 
 
+@pytest.fixture(autouse=True)
+def isolated_env(tmp_path, monkeypatch):
+    """Aísla los tests del algrano.toml, .env y variables ALGRANO_* reales."""
+    monkeypatch.chdir(tmp_path)
+    for var in ("ALGRANO_MODEL", "ALGRANO_REASONING_EFFORT", "ALGRANO_TIMEOUT"):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture
 def fake_process(monkeypatch):
     calls = {}
@@ -23,7 +31,9 @@ def fake_process(monkeypatch):
         return VideoResult("jNQXAC9IVRw", "summarized", summary_path="output/c/v.md")
 
     monkeypatch.setattr(cli, "process_video", fake)
-    monkeypatch.setattr(cli, "default_llm", lambda timeout, model: ("llm", timeout, model))
+    monkeypatch.setattr(
+        cli, "default_llm", lambda **kw: ("llm", kw["timeout"], kw["model"], kw["reasoning_effort"])
+    )
     return calls
 
 
@@ -37,7 +47,7 @@ def test_video_ok(fake_process, capsys):
     assert "algrano: Pista: es-manual" in err
     assert fake_process["lang"] == "en"
     assert fake_process["refresh_summary"] is True
-    assert fake_process["llm"] == ("llm", 30.0, "m")
+    assert fake_process["llm"] == ("llm", 30.0, "m", None)
     assert str(fake_process["store"].root) == "output"
 
 
@@ -84,7 +94,9 @@ def _fake_channel(monkeypatch, **overrides):
         )
 
     monkeypatch.setattr(cli, "process_channel", fake)
-    monkeypatch.setattr(cli, "default_llm", lambda timeout, model: ("llm", timeout, model))
+    monkeypatch.setattr(
+        cli, "default_llm", lambda **kw: ("llm", kw["timeout"], kw["model"], kw["reasoning_effort"])
+    )
     return calls
 
 
@@ -118,3 +130,47 @@ def test_bad_limit():
     with pytest.raises(SystemExit) as exc:
         cli.main([VIDEO, "--limit", "0"])
     assert exc.value.code == 2
+
+
+def test_config_file_and_flag(fake_process, tmp_path):
+    (tmp_path / "algrano.toml").write_text(
+        '[codex]\nmodel = "m1"\nreasoning_effort = "high"\n', encoding="utf-8"
+    )
+    assert cli.main([VIDEO, "--reasoning-effort", "low"]) == 0
+    assert fake_process["llm"] == ("llm", 600, "m1", "low")
+
+
+def test_reasoning_alias(fake_process):
+    assert cli.main([VIDEO, "--reasoning", "xhigh", "--model", "z"]) == 0
+    assert fake_process["llm"] == ("llm", 600, "z", "xhigh")
+
+
+def test_explicit_config_path(fake_process, tmp_path):
+    path = tmp_path / "x.toml"
+    path.write_text("[codex]\ntimeout = 5\n", encoding="utf-8")
+    assert cli.main([VIDEO, "--config", str(path)]) == 0
+    assert fake_process["llm"] == ("llm", 5, None, None)
+
+
+def test_invalid_config_exit_1(fake_process, tmp_path, capsys):
+    (tmp_path / "algrano.toml").write_text("[codex]\nfoo = 1\n", encoding="utf-8")
+    assert cli.main([VIDEO]) == 1
+    assert "algrano: error:" in capsys.readouterr().err
+
+
+def test_bad_reasoning_effort():
+    with pytest.raises(SystemExit) as exc:
+        cli.main([VIDEO, "--reasoning-effort", "bogus"])
+    assert exc.value.code == 2
+
+
+def test_bad_timeout():
+    with pytest.raises(SystemExit) as exc:
+        cli.main([VIDEO, "--timeout", "0"])
+    assert exc.value.code == 2
+
+
+def test_logs_effective_settings(fake_process, capsys):
+    cli.main([VIDEO, "--model", "m"])
+    err = capsys.readouterr().err
+    assert "algrano: Modelo: m · Razonamiento: por defecto de Codex" in err
