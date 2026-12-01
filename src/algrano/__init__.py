@@ -1,2 +1,4 @@
 def main() -> None:
-    print("AlGrano está en desarrollo. Consulta ARCHITECTURE.md.")
+    from algrano.cli import main as cli_main
+
+    raise SystemExit(cli_main())
