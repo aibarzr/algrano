@@ -1,0 +1,9 @@
+{"wireMagic": "pb3", "events": [
+ {"tStartMs": 0, "dDurationMs": 1000, "id": 1, "wpWinPosId": 1, "wWinId": 1},
+ {"tStartMs": 1200, "dDurationMs": 2800, "segs": [{"utf8": "Hola a todos,\nbienvenidos al canal."}]},
+ {"tStartMs": 4000, "dDurationMs": 500, "segs": [{"utf8": "\n"}]},
+ {"tStartMs": 4500, "dDurationMs": 3000, "segs": [{"utf8": "  Hoy   hablamos de  "}, {"utf8": "Python."}]},
+ {"tStartMs": 5000, "dDurationMs": 4000, "segs": [{"utf8": "Empezamos."}]},
+ {"tStartMs": 9500, "dDurationMs": 2000, "segs": [{"utf8": "Empezamos."}]},
+ {"tStartMs": 12000, "dDurationMs": 1000, "segs": [{"utf8": " "}]}
+]}

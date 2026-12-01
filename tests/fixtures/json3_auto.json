@@ -1,0 +1,17 @@
+{"wireMagic": "pb3", "events": [
+ {"tStartMs": 0, "dDurationMs": 100, "id": 1, "wpWinPosId": 1, "wWinId": 1},
+ {"tStartMs": 160, "dDurationMs": 4000, "wWinId": 1, "segs": [
+   {"utf8": "hoy", "acAsrConf": 0}, {"utf8": " vamos", "tOffsetMs": 400}, {"utf8": " a", "tOffsetMs": 700}, {"utf8": " ver", "tOffsetMs": 900}]},
+ {"tStartMs": 2000, "dDurationMs": 2160, "aAppend": 1, "wWinId": 1, "segs": [{"utf8": "\n"}]},
+ {"tStartMs": 2010, "dDurationMs": 5000, "wWinId": 1, "segs": [
+   {"utf8": "hoy vamos a ver", "tOffsetMs": 0}]},
+ {"tStartMs": 4160, "dDurationMs": 3000, "wWinId": 1, "segs": [
+   {"utf8": "hoy vamos a ver"}, {"utf8": " cómo", "tOffsetMs": 600}, {"utf8": " funciona", "tOffsetMs": 1100}]},
+ {"tStartMs": 6000, "dDurationMs": 1000, "aAppend": 1, "wWinId": 1, "segs": [{"utf8": "\n"}]},
+ {"tStartMs": 6100, "dDurationMs": 2000, "wWinId": 1, "segs": [{"utf8": "hoy vamos a ver cómo funciona"}]},
+ {"tStartMs": 6200, "dDurationMs": 4000, "wWinId": 1, "segs": [
+   {"utf8": "esto", "tOffsetMs": 0}, {"utf8": " es", "tOffsetMs": 300}, {"utf8": " importante", "tOffsetMs": 600}]},
+ {"tStartMs": 9000, "dDurationMs": 3000, "wWinId": 1, "segs": [{"utf8": "no, no"}]},
+ {"tStartMs": 20000, "dDurationMs": 3000, "wWinId": 1, "segs": [{"utf8": "no, no"}]},
+ {"tStartMs": 8500, "dDurationMs": 500, "wWinId": 1, "segs": [{"utf8": "y"}]}
+]}
