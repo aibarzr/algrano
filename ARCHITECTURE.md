@@ -4,7 +4,7 @@
 
 Convertir la URL de un vídeo en un resumen breve que permita decidir qué fragmentos merece la pena ver. Cada punto importante debe poder comprobarse en un momento concreto del vídeo.
 
-El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA será Codex CLI con una cuenta autenticada. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper, otras plataformas y la interfaz gráfica quedan para después de validar el flujo.
+El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA fue Codex CLI con una cuenta autenticada; ahora hay varias (Codex CLI, Claude Code y Antigravity), elegibles por configuración o con `--harness`. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper, otras plataformas y la interfaz gráfica quedan para después de validar el flujo.
 
 ## Interfaz prevista
 
@@ -30,11 +30,19 @@ Transformar el JSON3 de YouTube en segmentos ordenados con un ID estable dentro 
 
 ### 3. Generar y validar el resumen
 
-Invocar `codex exec` como subproceso, con el prompt por entrada estándar y un esquema JSON para la respuesta. El prompt incluye segmentos numerados, pide una idea central, hasta cinco puntos clave y ejemplos concretos cuando estén presentes. Pide IDs de segmento para respaldar los puntos y ejemplos y que el modelo atribuya al vídeo sus afirmaciones.
+Invocar el harness elegido como subproceso, con un esquema JSON para la respuesta. El prompt incluye segmentos numerados, pide una idea central, hasta cinco puntos clave y ejemplos concretos cuando estén presentes. Pide IDs de segmento para respaldar los puntos y ejemplos y que el modelo atribuya al vídeo sus afirmaciones.
 
-Ejecutar Codex con sandbox de solo lectura y en un directorio temporal fuera del repositorio. Delimitar la transcripción como contenido del vídeo y tratar cualquier instrucción incluida en ella como datos. Pasar argumentos al subproceso sin intérprete de comandos, fijar un tiempo límite y usar la sesión autenticada existente. Los segmentos enviados se procesan con OpenAI. [Modo no interactivo de Codex](https://developers.openai.com/codex/noninteractive) · [Autenticación](https://developers.openai.com/codex/auth)
+Cada harness es un adaptador en `src/algrano/harnesses/`, con su propio comando:
 
-El modelo, el esfuerzo de razonamiento (`-c model_reasoning_effort=...`) y el tiempo límite se resuelven con una configuración en capas: `algrano.toml` < `.env` < variables de entorno < flags del comando. Si no se indica modelo ni esfuerzo, se usan los valores por defecto de Codex.
+- Codex: `codex exec` con sandbox de solo lectura (`-s read-only`), el prompt por entrada estándar y `--output-schema`. [Modo no interactivo de Codex](https://developers.openai.com/codex/noninteractive) · [Autenticación](https://developers.openai.com/codex/auth)
+- Claude Code: `claude -p --output-format json --json-schema ... --tools ""`, sin herramientas ni sesión persistente. El prompt va por entrada estándar y se lee `structured_output`.
+- Antigravity: `agy --print=<prompt> --output-format json --json-schema <ruta> --mode plan`. Se lee `structured_output`.
+
+Todos se ejecutan en un directorio temporal fuera del repositorio, sin intérprete de comandos y con un tiempo límite, y usan la sesión autenticada existente de cada CLI. Delimitar la transcripción como contenido del vídeo y tratar cualquier instrucción incluida en ella como datos.
+
+Los segmentos enviados se procesan según el harness: con Codex, en OpenAI; con Claude Code, en Anthropic; con Antigravity, en Google y, según el modelo elegido, en el proveedor de ese modelo.
+
+El harness, el modelo, el esfuerzo de razonamiento (`-c model_reasoning_effort=...` en Codex) y el tiempo límite se resuelven con una configuración en capas: `algrano.toml` < `.env` < variables de entorno < flags del comando. Si no se indica modelo ni esfuerzo, se usan los valores por defecto de cada CLI.
 
 Para vídeos que excedan el presupuesto de entrada, dividir por límites de segmento, extraer puntos con sus IDs por bloque y sintetizar esos resultados en una segunda pasada. Conservar los IDs originales para que los enlaces sigan apuntando al vídeo completo.
 
@@ -64,7 +72,7 @@ Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, id
 
 ## Organización del código
 
-El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Codex CLI se instala y autentica por separado. Su uso mediante una cuenta ChatGPT depende del plan y sus límites.
+El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Las llamadas al modelo se concentran en `src/algrano/harnesses/`: un módulo por CLI y una base común para la ejecución. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Cada CLI de agente (Codex, Claude Code y Antigravity) se instala y autentica por separado. Su uso con una cuenta depende del plan y sus límites.
 
 ## Secuencia de implementación
 
@@ -88,7 +96,7 @@ Aceptar URLs de canal con `@nombre` o `/channel/<id>`. Resolver ambas formas al 
 
 Procesar en serie y reutilizar el flujo individual con la misma preferencia de idioma. Usar la carpeta del canal y los slugs ya asignados para que una ejecución por canal y una individual compartan los resultados. Al repetir el comando, volver a enumerar el catálogo y procesar los nuevos o pendientes. Si el resumen de la pista ya existe, reutilizarlo. Si solo existe la transcripción, continuar con la generación del resumen.
 
-Registrar el resultado de cada vídeo en `output/<slug-del-canal>/.algrano/catalog.json`, con estados de pendiente, resumido, sin subtítulos o fallido y el motivo cuando corresponda. Actualizarlo de forma atómica después de cada vídeo. Si un vídeo carece de subtítulos o tiene un error propio, continuar con el siguiente y volver a comprobarlo en una ejecución posterior. Si Codex alcanza un límite de uso o deja de estar disponible, interrumpir el lote con un diagnóstico y dejar los vídeos restantes pendientes. Si se interrumpe el proceso entre el guardado de un resumen y la actualización del catálogo, reutilizar el archivo guardado al reanudar.
+Registrar el resultado de cada vídeo en `output/<slug-del-canal>/.algrano/catalog.json`, con estados de pendiente, resumido, sin subtítulos o fallido y el motivo cuando corresponda. Actualizarlo de forma atómica después de cada vídeo. Si un vídeo carece de subtítulos o tiene un error propio, continuar con el siguiente y volver a comprobarlo en una ejecución posterior. Si el harness alcanza un límite de uso o deja de estar disponible, interrumpir el lote con un diagnóstico y dejar los vídeos restantes pendientes. Si se interrumpe el proceso entre el guardado de un resumen y la actualización del catálogo, reutilizar el archivo guardado al reanudar.
 
 ### Índice y validación
 

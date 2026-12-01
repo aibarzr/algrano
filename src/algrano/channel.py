@@ -13,7 +13,7 @@ import yt_dlp
 from yt_dlp.utils import DownloadError, ExtractorError
 
 from algrano import pipeline
-from algrano.codex import LLM
+from algrano.harnesses import LLM
 from algrano.index import write_index
 from algrano.models import (
     AlgranoError,

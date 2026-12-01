@@ -5,7 +5,12 @@ AlGrano convierte una URL de YouTube en un resumen en español con enlaces a los
 ## Requisitos
 
 - [uv](https://docs.astral.sh/uv/) (Python 3.12).
-- [Codex CLI](https://developers.openai.com/codex) instalado y con sesión iniciada (`codex login`). Los resúmenes consumen el plan de tu cuenta.
+- Al menos el CLI del harness que vayas a usar, instalado y con sesión iniciada. Los resúmenes consumen el plan de tu cuenta:
+  - [Codex CLI](https://developers.openai.com/codex) (`codex`, harness por defecto): `codex login`. Los datos se envían a OpenAI.
+  - [Claude Code](https://claude.com/claude-code) (`claude`): ejecuta `claude` y después `/login`. Los datos se envían a Anthropic.
+  - Antigravity (`agy`): sesión iniciada en el CLI. Los datos se envían a Google y, según el modelo elegido, al proveedor de ese modelo. `agy models` lista los modelos disponibles.
+
+Cursor no está soportado.
 
 ## Uso
 
@@ -22,9 +27,10 @@ El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-
 | `--lang CODIGO` | Idioma de la pista de subtítulos. Por defecto busca español y luego inglés, prefiriendo pistas manuales. |
 | `--refresh-summary` | Regenera el resumen con la transcripción guardada. |
 | `--output DIR` | Carpeta de salida (por defecto `output/`). |
-| `--model MODELO` (alias `--codex-model`) | Modelo que usa Codex. Por defecto, el de Codex salvo que se configure otro. |
-| `--reasoning-effort NIVEL` (alias `--reasoning`) | Esfuerzo de razonamiento: `minimal`, `low`, `medium`, `high` o `xhigh`. |
-| `--timeout SEGUNDOS` | Tiempo límite por llamada a Codex. Sobrescribe la configuración (por defecto 600). |
+| `--harness {codex,claude,antigravity}` | CLI que genera el resumen en esta ejecución. Por defecto, `codex`. |
+| `--model MODELO` (alias `--codex-model`) | Modelo del harness activo. Por defecto, el de cada CLI. |
+| `--reasoning-effort NIVEL` (alias `--reasoning`) | Esfuerzo de razonamiento del harness activo. Los valores válidos dependen del harness (ver [Configuración](#configuración)). |
+| `--timeout SEGUNDOS` | Tiempo límite por llamada al harness. Sobrescribe la configuración (por defecto 600). |
 | `--config RUTA` | Archivo TOML de configuración (por defecto `algrano.toml`). |
 
 Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se reutilizan en ejecuciones posteriores.
@@ -34,29 +40,50 @@ Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se r
 Los valores por defecto están en `algrano.toml`, en la carpeta desde la que se ejecuta el comando:
 
 ```toml
+harness = "codex"   # codex | claude | antigravity
+timeout = 600
+
 [codex]
 # model = "gpt-5.5"
 # reasoning_effort = "medium"   # minimal | low | medium | high | xhigh
-timeout = 600
+# timeout = 600                 # sobrescribe el timeout global para este harness
+# bin = "codex"                 # ruta o nombre del ejecutable
+
+[claude]
+# model = "sonnet"
+# reasoning_effort = "medium"   # low | medium | high | xhigh | max
+# bin = "claude"
+
+[antigravity]
+# model = "claude-sonnet-5-5-medium"   # `agy models` lista los modelos
+# reasoning_effort = "medium"          # low | medium | high | xhigh | max
+# bin = "agy"
 ```
 
-Para ajustes locales, copia `.env.example` a `.env` y descomenta las variables que quieras cambiar (`ALGRANO_MODEL`, `ALGRANO_REASONING_EFFORT`, `ALGRANO_TIMEOUT`). También se pueden definir como variables de entorno. Las claves desconocidas o los valores no válidos en el TOML provocan un error. El comando indica en la salida de error el modelo y el razonamiento efectivos.
+Los niveles de `reasoning_effort` dependen del harness: Codex admite `minimal`, `low`, `medium`, `high` y `xhigh`; Claude Code y Antigravity admiten `low`, `medium`, `high`, `xhigh` y `max`. Antigravity no acepta el esfuerzo con todos los modelos; en ese caso, el nivel puede ir en el nombre del modelo.
+
+Para ajustes locales, copia `.env.example` a `.env` y descomenta las variables que quieras cambiar. También se pueden definir como variables de entorno:
+
+- `ALGRANO_HARNESS` y `ALGRANO_TIMEOUT`.
+- Por harness, `ALGRANO_CODEX_MODEL`, `ALGRANO_CODEX_REASONING_EFFORT`, `ALGRANO_CODEX_TIMEOUT`, `ALGRANO_CODEX_BIN` y las equivalentes con `CLAUDE` y `ANTIGRAVITY`.
+
+`ALGRANO_MODEL` y `ALGRANO_REASONING_EFFORT` siguen funcionando como alias obsoletos de las de Codex, pero muestran un aviso. Las claves desconocidas o los valores no válidos en el TOML provocan un error. El comando indica en la salida de error el harness, el modelo y el razonamiento efectivos.
 
 Por orden de prioridad, de mayor a menor:
 
-1. Flags del comando (`--model`, `--reasoning-effort`, `--timeout`).
+1. Flags del comando (`--harness`, `--model`, `--reasoning-effort`, `--timeout`). `--model` y `--reasoning-effort` se aplican solo al harness activo.
 2. Variables de entorno reales.
 3. `.env` en la carpeta actual.
 4. `algrano.toml` en la carpeta actual, o el indicado con `--config RUTA`.
-5. Valores por defecto: timeout de 600 segundos; modelo y razonamiento, los de Codex.
+5. Valores por defecto: harness `codex`, timeout de 600 segundos y, para modelo y razonamiento, los de cada CLI.
 
 Para probar un cambio puntual sin tocar la configuración:
 
 ```sh
-uv run algrano 'https://www.youtube.com/watch?v=VIDEO_ID' --reasoning-effort high --refresh-summary
+uv run algrano 'https://www.youtube.com/watch?v=VIDEO_ID' --harness claude --reasoning-effort high --refresh-summary
 ```
 
-Un resumen ya guardado no se regenera al cambiar el modelo o el razonamiento. Para generarlo de nuevo con otro modelo, usa `--refresh-summary`.
+Un resumen ya guardado no se regenera al cambiar de harness o de modelo. Para generarlo de nuevo, usa `--refresh-summary`.
 
 ### Canales completos
 
@@ -65,7 +92,7 @@ uv run algrano 'https://www.youtube.com/@canal' --limit 10
 uv run algrano 'https://www.youtube.com/channel/UC...'
 ```
 
-Recorre vídeos, Shorts y directos archivados en serie y genera `output/<canal>/_indice.md` con enlaces a cada resumen. `--limit N` procesa los N vídeos más recientes; sin límite, todo el canal. El estado de cada vídeo queda en `output/<canal>/.algrano/catalog.json`, así que al repetir el comando solo se procesan los nuevos o pendientes, y una interrupción (Ctrl-C) se puede reanudar. Un vídeo sin subtítulos o con error no detiene el lote; si Codex alcanza su límite de uso, el lote se detiene y los vídeos restantes quedan pendientes.
+Recorre vídeos, Shorts y directos archivados en serie y genera `output/<canal>/_indice.md` con enlaces a cada resumen. `--limit N` procesa los N vídeos más recientes; sin límite, todo el canal. El estado de cada vídeo queda en `output/<canal>/.algrano/catalog.json`, así que al repetir el comando solo se procesan los nuevos o pendientes, y una interrupción (Ctrl-C) se puede reanudar. Un vídeo sin subtítulos o con error no detiene el lote. Si el harness alcanza su límite de uso o no hay sesión iniciada, el lote se detiene y los vídeos restantes quedan pendientes.
 
 Las fechas del listado del canal son aproximadas hasta que se procesa cada vídeo, y los Shorts no traen fecha, por lo que con `--limit` se ordenan después de los vídeos con fecha.
 
