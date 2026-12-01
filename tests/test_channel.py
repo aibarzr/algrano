@@ -20,7 +20,7 @@ from algrano.models import (
     VideoError,
     VideoResult,
 )
-from algrano.storage import Store, catalog_path
+from algrano.storage import Store, catalog_path, write_json
 
 CID = "UCxxxxxxxxxxxxxxxxxxxxxx"
 URL = "https://www.youtube.com/@canal"
@@ -341,3 +341,34 @@ def test_keyboard_interrupt_saves_catalog_and_reraises(env):
     assert cat[vid(3)]["status"] == "pending"
     assert len(env.indexes) == 1
     assert env.processed == [vid(1), vid(2), vid(3)]
+
+
+def test_original_title_and_exact_date_survive_reenumeration(env):
+    original = env.process
+
+    def process(url, **kw):
+        result = original(url, **kw)
+        result.title = f"Título original {url.split('=')[1]}"
+        result.upload_date = "20230101"
+        return result
+
+    env.process = process
+    env.run()
+    env.run()  # nueva enumeración con títulos "traducidos" y fechas aproximadas
+    item = env.catalog()["videos"][vid(1)]
+    assert item["title"] == f"Título original {vid(1)}"
+    assert item["upload_date"] == "20230101"
+
+
+def test_reused_summary_adopts_title_from_video_json(env):
+    env.run()
+    slug = vid(1)
+    write_json(
+        env.store.video_dir(env.channel_dir, slug) / "video.json",
+        {"title": "Título real", "upload_date": "20200202"},
+    )
+    env.processed.clear()
+    env.run()
+    assert env.processed == []
+    item = env.catalog()["videos"][vid(1)]
+    assert (item["title"], item["upload_date"]) == ("Título real", "20200202")

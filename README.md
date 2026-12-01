@@ -27,6 +27,17 @@ El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-
 
 Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se reutilizan en ejecuciones posteriores.
 
+### Canales completos
+
+```sh
+uv run algrano 'https://www.youtube.com/@canal' --limit 10
+uv run algrano 'https://www.youtube.com/channel/UC...'
+```
+
+Recorre vídeos, Shorts y directos archivados en serie y genera `output/<canal>/_indice.md` con enlaces a cada resumen. `--limit N` procesa los N vídeos más recientes; sin límite, todo el canal. El estado de cada vídeo queda en `output/<canal>/.algrano/catalog.json`, así que al repetir el comando solo se procesan los nuevos o pendientes, y una interrupción (Ctrl-C) se puede reanudar. Un vídeo sin subtítulos o con error no detiene el lote; si Codex alcanza su límite de uso, el lote se detiene y los vídeos restantes quedan pendientes.
+
+Las fechas del listado del canal son aproximadas hasta que se procesa cada vídeo, y los Shorts no traen fecha, por lo que con `--limit` se ordenan después de los vídeos con fecha.
+
 ## Desarrollo
 
 ```sh

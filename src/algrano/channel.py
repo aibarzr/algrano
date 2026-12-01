@@ -211,10 +211,29 @@ def _merge(catalog: dict[str, Any], entries: list[ChannelEntry]) -> None:
                 "updated_at": _now(),
             }
         else:
-            known["title"] = entry.title
+            # El listado plano puede traer títulos traducidos; tras procesar el vídeo se
+            # conserva el título original de sus metadatos.
+            if not known.get("title_from_video"):
+                known["title"] = entry.title
             known["order"] = entry.order
-            if entry.upload_date:
+            if entry.upload_date and not known.get("title_from_video"):
                 known["upload_date"] = entry.upload_date
+
+
+def _adopt_video_metadata(
+    item: dict[str, Any], store: Store, channel_dir: Path, video_slug: str
+) -> bool:
+    """Toma título original y fecha exacta de video.json si el catálogo aún no los tiene."""
+    if item.get("title_from_video"):
+        return False
+    data = read_json(store.video_dir(channel_dir, video_slug) / "video.json")
+    if not isinstance(data, dict) or not data.get("title"):
+        return False
+    item["title"] = data["title"]
+    if data.get("upload_date"):
+        item["upload_date"] = data["upload_date"]
+    item["title_from_video"] = True
+    return True
 
 
 def _set(item: dict[str, Any], status: str, reason: str | None = None, **extra: Any) -> None:
@@ -282,6 +301,8 @@ def process_channel(
                 and not refresh_summary
             ):
                 log(f"{prefix} (resumen existente, se reutiliza)")
+                if _adopt_video_metadata(item, store, channel_dir, Path(summary_file).stem):
+                    save()
                 continue
             log(prefix)
             try:
@@ -300,6 +321,11 @@ def process_channel(
                     summary_file=Path(outcome.summary_path).name,
                     central_idea=outcome.central_idea,
                 )
+                if outcome.title:
+                    item["title"] = outcome.title
+                    item["title_from_video"] = True
+                if outcome.upload_date:
+                    item["upload_date"] = outcome.upload_date
             except ProviderUnavailableError as exc:
                 _set(item, "pending", str(exc))
                 save()

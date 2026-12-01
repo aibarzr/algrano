@@ -165,3 +165,5 @@ class VideoResult:
     summary_path: str | None = None  # ruta del Markdown visible
     reason: str | None = None
     central_idea: str | None = None
+    title: str | None = None  # título original del vídeo (no traducido)
+    upload_date: str | None = None  # "YYYYMMDD" exacta de los metadatos del vídeo
