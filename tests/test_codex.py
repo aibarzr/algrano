@@ -50,6 +50,20 @@ def test_no_model_flag_by_default():
     assert "-m" not in seen[0][0]
 
 
+def test_reasoning_effort_flag():
+    seen = []
+    run_codex("x", SCHEMA, reasoning_effort="high", runner=make_runner("{}", seen=seen))
+    cmd = seen[0][0]
+    assert cmd[cmd.index("-c") + 1] == 'model_reasoning_effort="high"'
+    assert cmd[-1] == "-"
+
+
+def test_no_reasoning_effort_by_default():
+    seen = []
+    run_codex("x", SCHEMA, runner=make_runner("{}", seen=seen))
+    assert "-c" not in seen[0][0]
+
+
 def test_usage_limit_is_unavailable():
     with pytest.raises(ProviderUnavailableError, match="usage limit"):
         run_codex("x", SCHEMA, runner=make_runner(returncode=1, stderr="You hit your usage limit"))

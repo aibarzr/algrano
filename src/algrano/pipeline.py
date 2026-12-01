@@ -27,9 +27,11 @@ from algrano.youtube import YouTube, select_track
 Log = Callable[[str], None]
 
 
-def default_llm(timeout: float = 600, model: str | None = None) -> LLM:
+def default_llm(
+    timeout: float = 600, model: str | None = None, reasoning_effort: str | None = None
+) -> LLM:
     """LLM basado en Codex CLI."""
-    return partial(run_codex, timeout=timeout, model=model)
+    return partial(run_codex, timeout=timeout, model=model, reasoning_effort=reasoning_effort)
 
 
 def _load_transcript(track_dir, meta, track, youtube: YouTube, log: Log) -> Transcript:

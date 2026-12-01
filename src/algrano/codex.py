@@ -22,11 +22,13 @@ def run_codex(
     timeout: float = 600,
     codex_bin: str = "codex",
     model: str | None = None,
+    reasoning_effort: str | None = None,
     runner: Runner = subprocess.run,
 ) -> dict[str, Any]:
     """Crea un tempdir fuera del repo (tempfile.TemporaryDirectory), escribe schema.json y ejecuta:
     [codex_bin, 'exec', '-s', 'read-only', '--skip-git-repo-check', '--ephemeral',
-     '-C', tmp, '--output-schema', schema.json, '-o', last.txt, (-m model), '-']
+     '-C', tmp, '--output-schema', schema.json, '-o', last.txt, (-m model),
+     (-c 'model_reasoning_effort="..."'), '-']
     con input=prompt (stdin), text=True, capture_output=True, timeout=timeout, sin shell.
     Lee last.txt y lo parsea como JSON.
     Errores: FileNotFoundError -> ProviderUnavailableError; TimeoutExpired -> ProviderError;
@@ -53,6 +55,8 @@ def run_codex(
         ]
         if model:
             cmd += ["-m", model]
+        if reasoning_effort:
+            cmd += ["-c", f'model_reasoning_effort="{reasoning_effort}"']
         cmd.append("-")
         try:
             proc = runner(cmd, input=prompt, text=True, capture_output=True, timeout=timeout)
