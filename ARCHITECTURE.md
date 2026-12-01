@@ -4,7 +4,7 @@
 
 Convertir la URL de un vídeo en un resumen breve que permita decidir qué fragmentos merece la pena ver. Cada punto importante debe poder comprobarse en un momento concreto del vídeo.
 
-El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA será Codex CLI con una cuenta autenticada. La transcripción de audio con Whisper, otras plataformas, los lotes y la interfaz gráfica quedan para después de validar el flujo.
+El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA será Codex CLI con una cuenta autenticada. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper, otras plataformas y la interfaz gráfica quedan para después de validar el flujo.
 
 ## Interfaz prevista
 
@@ -22,7 +22,7 @@ uv run algrano 'https://youtu.be/VIDEO_ID' --lang en --refresh-summary
 
 ### 1. Obtener la pista
 
-Usar `yt-dlp` para consultar metadatos y pistas sin descargar el vídeo, y después pedir solo los subtítulos de la pista elegida. Para YouTube, empezar por el formato JSON3 y verificar su disponibilidad al consultar las pistas. Guardar el original e identificar si es manual o automático. Cuando falten subtítulos, indicar el motivo y terminar.
+Usar `yt-dlp` para consultar el título, el nombre e ID del canal y las pistas sin descargar el vídeo, y después pedir solo los subtítulos de la pista elegida. Para YouTube, empezar por el formato JSON3 y verificar su disponibilidad al consultar las pistas. Guardar el original e identificar si es manual o automático. Cuando falten subtítulos, indicar el motivo y terminar.
 
 ### 2. Normalizar la transcripción
 
@@ -40,14 +40,25 @@ Validar el resultado y rechazar las referencias a segmentos inexistentes. Genera
 
 ### 4. Guardar el resultado
 
+Guardar los resúmenes directamente en una carpeta con el nombre del canal convertido en slug. El nombre de cada Markdown se obtiene del título del vídeo. Por ejemplo, «Mi Canal» y «Vídeo guay de IA» producen `output/mi-canal/video-guay-de-ia.md`.
+
 ```text
-output/<video_id>/<idioma>-<origen>/
-  subtitles.json3
-  transcript.json
-  summary.md
+output/
+  mi-canal/
+    video-guay-de-ia.md
+    .algrano/
+      canal.json
+      video-guay-de-ia/
+        video.json
+        es-manual/
+          subtitles.json3
+          transcript.json
+          video-guay-de-ia.md
 ```
 
-Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, idea central, puntos clave y ejemplos disponibles. Señalar cuándo la pista es automática. Reutilizar la transcripción guardada y el resumen existente de la misma pista en ejecuciones posteriores. Escribir cada archivo completo en un temporal y sustituir el destino de forma atómica. Si falla el proveedor, conservar la transcripción y cualquier resumen previo válido. Git ignora `output/`.
+Convertir los nombres a minúsculas, quitar las tildes y unir las palabras con guiones. Guardar los IDs de YouTube y los slugs asignados en los metadatos locales para reutilizar las rutas al cambiar un título o el nombre del canal. Si dos canales o dos vídeos del mismo canal generan el mismo slug, asignar al segundo un sufijo numérico estable, como `video-guay-de-ia-2.md`. Si el nombre no genera un slug válido, usar `canal` o `video` con la misma regla de colisiones.
+
+Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, idea central, puntos clave y ejemplos disponibles. Señalar cuándo la pista es automática. Guardar las transcripciones y los resúmenes por pista en `.algrano/` para reutilizarlos en ejecuciones posteriores. El Markdown visible corresponde a la última pista procesada o reutilizada con éxito. Escribir cada archivo completo en un temporal y sustituir el destino de forma atómica. Si falla el proveedor, conservar la transcripción y cualquier resumen previo válido. Git ignora `output/`.
 
 ## Organización del código
 
@@ -59,3 +70,26 @@ El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. D
 2. Normalizar los segmentos y guardar el original. Comprobar con una muestra local los tiempos, los subtítulos que se solapan y el segundo exacto de cada enlace.
 3. Integrar Codex con respuesta estructurada y generar el Markdown. Probar con una respuesta simulada válida, otra con referencias inválidas y un fallo del proveedor.
 4. Cubrir transcripciones largas y comprobar el flujo de principio a fin con un tutorial, una entrevista larga y una charla con subtítulos automáticos. Revisar a mano si el resumen ahorra tiempo y si sus enlaces llevan a los fragmentos que respaldan los puntos.
+
+## Fase 2. Procesar un canal de YouTube
+
+### Interfaz y catálogo
+
+```sh
+uv run algrano 'https://www.youtube.com/@canal'
+uv run algrano 'https://www.youtube.com/@canal' --limit 10
+```
+
+Aceptar URLs de canal con `@nombre` o `/channel/<id>`. Resolver ambas formas al ID estable del canal y enumerar con `yt-dlp` sus vídeos públicos, Shorts y directos archivados disponibles. Omitir emisiones en curso y estrenos pendientes. Deduplicar por ID de vídeo antes de procesar. Sin límite, recorrer todo el catálogo. Con `--limit N`, seleccionar hasta los N vídeos más recientes por fecha de publicación antes de consultar la caché. Si la fecha de alguna entrada es desconocida, ordenarla al final y conservar el orden de enumeración entre entradas sin fecha.
+
+### Ejecución y reanudación
+
+Procesar en serie y reutilizar el flujo individual con la misma preferencia de idioma. Usar la carpeta del canal y los slugs ya asignados para que una ejecución por canal y una individual compartan los resultados. Al repetir el comando, volver a enumerar el catálogo y procesar los nuevos o pendientes. Si el resumen de la pista ya existe, reutilizarlo. Si solo existe la transcripción, continuar con la generación del resumen.
+
+Registrar el resultado de cada vídeo en `output/<slug-del-canal>/.algrano/catalog.json`, con estados de pendiente, resumido, sin subtítulos o fallido y el motivo cuando corresponda. Actualizarlo de forma atómica después de cada vídeo. Si un vídeo carece de subtítulos o tiene un error propio, continuar con el siguiente y volver a comprobarlo en una ejecución posterior. Si Codex alcanza un límite de uso o deja de estar disponible, interrumpir el lote con un diagnóstico y dejar los vídeos restantes pendientes. Si se interrumpe el proceso entre el guardado de un resumen y la actualización del catálogo, reutilizar el archivo guardado al reanudar.
+
+### Índice y validación
+
+Generar `output/<slug-del-canal>/_indice.md` a partir del catálogo local. Incluir título, fecha de publicación cuando esté disponible, idea central y enlace relativo al Markdown de cada vídeo completado. Mostrar también los vídeos pendientes, sin subtítulos o fallidos con su estado. Regenerar el índice al terminar el recorrido o al detenerse por un fallo del proveedor.
+
+Empezar con `--limit 10` en un canal real y medir el tiempo y cuántos vídeos tienen subtítulos aprovechables. Verificar que repetir la ejecución reutiliza los resúmenes, que una interrupción permite continuar y que un vídeo sin subtítulos o con error no impide procesar el siguiente. Abrir varios enlaces del índice y de los resúmenes antes de lanzar el histórico completo.
