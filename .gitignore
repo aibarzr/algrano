@@ -12,6 +12,7 @@ wheels/
 # Local configuration and generated video artifacts
 .env
 .env.*
+!.env.example
 /output/
 /.pytest_cache/
 /.ruff_cache/

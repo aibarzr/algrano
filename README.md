@@ -22,10 +22,41 @@ El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-
 | `--lang CODIGO` | Idioma de la pista de subtítulos. Por defecto busca español y luego inglés, prefiriendo pistas manuales. |
 | `--refresh-summary` | Regenera el resumen con la transcripción guardada. |
 | `--output DIR` | Carpeta de salida (por defecto `output/`). |
-| `--codex-model MODELO` | Modelo que usa Codex. |
-| `--timeout SEGUNDOS` | Tiempo límite por llamada a Codex (por defecto 600). |
+| `--model MODELO` (alias `--codex-model`) | Modelo que usa Codex. Por defecto, el de Codex salvo que se configure otro. |
+| `--reasoning-effort NIVEL` (alias `--reasoning`) | Esfuerzo de razonamiento: `minimal`, `low`, `medium`, `high` o `xhigh`. |
+| `--timeout SEGUNDOS` | Tiempo límite por llamada a Codex. Sobrescribe la configuración (por defecto 600). |
+| `--config RUTA` | Archivo TOML de configuración (por defecto `algrano.toml`). |
 
 Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se reutilizan en ejecuciones posteriores.
+
+### Configuración
+
+Los valores por defecto están en `algrano.toml`, en la carpeta desde la que se ejecuta el comando:
+
+```toml
+[codex]
+# model = "gpt-5.5"
+# reasoning_effort = "medium"   # minimal | low | medium | high | xhigh
+timeout = 600
+```
+
+Para ajustes locales, copia `.env.example` a `.env` y descomenta las variables que quieras cambiar (`ALGRANO_MODEL`, `ALGRANO_REASONING_EFFORT`, `ALGRANO_TIMEOUT`). También se pueden definir como variables de entorno. Las claves desconocidas o los valores no válidos en el TOML provocan un error. El comando indica en la salida de error el modelo y el razonamiento efectivos.
+
+Por orden de prioridad, de mayor a menor:
+
+1. Flags del comando (`--model`, `--reasoning-effort`, `--timeout`).
+2. Variables de entorno reales.
+3. `.env` en la carpeta actual.
+4. `algrano.toml` en la carpeta actual, o el indicado con `--config RUTA`.
+5. Valores por defecto: timeout de 600 segundos; modelo y razonamiento, los de Codex.
+
+Para probar un cambio puntual sin tocar la configuración:
+
+```sh
+uv run algrano 'https://www.youtube.com/watch?v=VIDEO_ID' --reasoning-effort high --refresh-summary
+```
+
+Un resumen ya guardado no se regenera al cambiar el modelo o el razonamiento. Para generarlo de nuevo con otro modelo, usa `--refresh-summary`.
 
 ### Canales completos
 

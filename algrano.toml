@@ -1,0 +1,7 @@
+# Configuración por defecto de AlGrano. Los flags del comando y las variables
+# ALGRANO_* (entorno o .env) tienen prioridad sobre estos valores.
+
+[codex]
+# model = "gpt-5.5"
+# reasoning_effort = "medium"   # minimal | low | medium | high | xhigh
+timeout = 600

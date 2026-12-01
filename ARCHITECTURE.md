@@ -34,6 +34,8 @@ Invocar `codex exec` como subproceso, con el prompt por entrada estándar y un e
 
 Ejecutar Codex con sandbox de solo lectura y en un directorio temporal fuera del repositorio. Delimitar la transcripción como contenido del vídeo y tratar cualquier instrucción incluida en ella como datos. Pasar argumentos al subproceso sin intérprete de comandos, fijar un tiempo límite y usar la sesión autenticada existente. Los segmentos enviados se procesan con OpenAI. [Modo no interactivo de Codex](https://developers.openai.com/codex/noninteractive) · [Autenticación](https://developers.openai.com/codex/auth)
 
+El modelo, el esfuerzo de razonamiento (`-c model_reasoning_effort=...`) y el tiempo límite se resuelven con una configuración en capas: `algrano.toml` < `.env` < variables de entorno < flags del comando. Si no se indica modelo ni esfuerzo, se usan los valores por defecto de Codex.
+
 Para vídeos que excedan el presupuesto de entrada, dividir por límites de segmento, extraer puntos con sus IDs por bloque y sintetizar esos resultados en una segunda pasada. Conservar los IDs originales para que los enlaces sigan apuntando al vídeo completo.
 
 Validar el resultado y rechazar las referencias a segmentos inexistentes. Generar los enlaces en Python usando la URL canónica y los segundos de inicio del segmento. Comprobar la correspondencia entre afirmación y fragmento durante las pruebas de calidad.
