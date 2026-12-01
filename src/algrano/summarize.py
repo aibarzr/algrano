@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from algrano.codex import LLM
@@ -195,7 +196,13 @@ def _split_blocks(segments: list[Segment], budget: int) -> list[list[Segment]]:
     return blocks
 
 
-def summarize(transcript: Transcript, llm: LLM, *, max_chars: int = MAX_PROMPT_CHARS) -> Summary:
+def summarize(
+    transcript: Transcript,
+    llm: LLM,
+    *,
+    max_chars: int = MAX_PROMPT_CHARS,
+    log: Callable[[str], None] = lambda _m: None,
+) -> Summary:
     """Si cabe en max_chars, una llamada. Si no, trocear por límites de segmento, extraer puntos
     por bloque (mismo esquema) y sintetizar en una segunda pasada con los IDs originales.
     Valida siempre el resultado final contra los IDs de la transcripción."""
@@ -206,10 +213,13 @@ def summarize(transcript: Transcript, llm: LLM, *, max_chars: int = MAX_PROMPT_C
 
     overhead = len(_build_block_prompt(transcript, [], 99, 99))
     blocks = _split_blocks(transcript.segments, max(max_chars - overhead, 1))
+    log(f"Transcripción larga: {len(blocks)} bloques y una síntesis final")
     partials = []
     for n, block in enumerate(blocks, 1):
+        log(f"Bloque {n}/{len(blocks)}…")
         block_prompt = _build_block_prompt(transcript, block, n, len(blocks))
         partials.append(validate_summary(llm(block_prompt, SUMMARY_SCHEMA), {s.id for s in block}))
     by_id = {s.id: s for s in transcript.segments}
+    log("Sintetizando resumen final…")
     synthesis = _build_synthesis_prompt(transcript, partials, by_id)
     return validate_summary(llm(synthesis, SUMMARY_SCHEMA), all_ids)

@@ -104,8 +104,11 @@ def test_chunked():
             return resp((10, 1))
         return resp((ids[0], ids[-1]))
 
-    s = summarize(t, llm, max_chars=1100)
+    logs = []
+    s = summarize(t, llm, max_chars=1100, log=logs.append)
     block_prompts = prompts[:-1]
+    assert logs[0].startswith(f"Transcripción larga: {len(block_prompts)} bloques")
+    assert logs[-1] == "Sintetizando resumen final…"
     assert len(block_prompts) >= 2
     assert "resultados_parciales" in prompts[-1]
     assert "[10] " in prompts[-1] and "[1] " in prompts[-1]

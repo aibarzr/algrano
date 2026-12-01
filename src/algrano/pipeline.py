@@ -86,7 +86,7 @@ def process_video(
         summary = Summary.from_dict(existing)
     else:
         log("Generando resumen con Codex…")
-        summary = summarize(transcript, llm)
+        summary = summarize(transcript, llm, log=log)
         write_json(summary_json_path(tdir), summary.to_dict())
 
     log("Escribiendo Markdown…")
@@ -95,5 +95,10 @@ def process_video(
     visible = store.visible_summary_path(channel_dir, slug)
     write_atomic(visible, markdown)
     return VideoResult(
-        meta.video_id, "summarized", summary_path=str(visible), central_idea=summary.central_idea
+        meta.video_id,
+        "summarized",
+        summary_path=str(visible),
+        central_idea=summary.central_idea,
+        title=meta.title,
+        upload_date=meta.upload_date,
     )
