@@ -204,11 +204,16 @@ def test_unknown_harness_flag():
     assert exc.value.code == 2
 
 
-def test_effort_invalid_for_harness_exit_1(fake_process, capsys):
-    assert cli.main([VIDEO, "--harness", "claude", "--reasoning-effort", "minimal"]) == 1
+def test_effort_flag_rejects_unknown_level():
+    with pytest.raises(SystemExit) as exc:
+        cli.main([VIDEO, "--reasoning-effort", "minimal"])
+    assert exc.value.code == 2
+
+
+def test_effort_invalid_in_env_exit_1(fake_process, capsys, monkeypatch):
+    monkeypatch.setenv("ALGRANO_CLAUDE_REASONING_EFFORT", "minimal")
+    assert cli.main([VIDEO, "--harness", "claude"]) == 1
     assert "claude no admite 'minimal'" in capsys.readouterr().err
-    assert cli.main([VIDEO, "--reasoning-effort", "max"]) == 1
-    assert "codex no admite 'max'" in capsys.readouterr().err
 
 
 def test_legacy_env_warning_printed(fake_process, monkeypatch, capsys):

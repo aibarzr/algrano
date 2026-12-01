@@ -2,22 +2,23 @@
 # ALGRANO_* (entorno o .env) tienen prioridad sobre estos valores.
 
 # Harness que genera los resúmenes: codex | claude | antigravity
-harness = "codex"
+harness = "antigravity"
 # Tiempo límite de cada llamada al harness, en segundos.
 timeout = 600
 
 [codex]
-# model = "gpt-5.5"
-# reasoning_effort = "medium"   # minimal | low | medium | high | xhigh
-# timeout = 600                 # sobrescribe el timeout global para este harness
-# bin = "codex"                 # ruta o nombre del ejecutable
+model = "gpt-6.2-sol"
+reasoning_effort = "medium"   # low | medium | high | xhigh | max
+# timeout = 600               # sobrescribe el timeout global para este harness
+# bin = "codex"               # ruta o nombre del ejecutable
 
 [claude]
-# model = "sonnet"
-# reasoning_effort = "medium"   # low | medium | high | xhigh | max
+model = "sonnet"              # alias: sigue a la última versión de Sonnet
+reasoning_effort = "medium"   # low | medium | high | xhigh | max
 # bin = "claude"
 
 [antigravity]
-# model = "claude-sonnet-5-5-medium"   # `agy models` lista los modelos
-# reasoning_effort = "medium"          # low | medium | high | xhigh | max; algunos modelos no lo admiten
+# En agy el nivel de esfuerzo va en el nombre del modelo; `agy models` los lista.
+model = "gemini-4-hydrogen-low"
+# reasoning_effort = "medium" # low | medium | high | xhigh | max; algunos modelos no lo admiten
 # bin = "agy"
