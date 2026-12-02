@@ -12,6 +12,7 @@
     <span id="detect" class="detect"></span>
     <button type="submit" class="btn btn-primary btn-submit" aria-label="Sintetizar"><span class="btn-label">Sintetizar</span> {{ icon("arrow-right", 16) }}</button>
   </div>
+  <p id="detect-hint" class="detect-hint muted" hidden></p>
   <details class="options"{% if values.get('limit') or values.get('lang') or values.get('harness') or values.get('model') %} open{% endif %}>
     <summary>Opciones {{ icon("chevron-down", 16) }}</summary>
     <div class="options-body">

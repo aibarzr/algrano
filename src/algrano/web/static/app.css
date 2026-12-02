@@ -382,3 +382,7 @@ main:focus { outline: none; }
   .chips { gap: var(--space-3); }
   .theme-toggle { width: 44px; height: 44px; align-items: center; justify-content: center; }
 }
+
+/* ---- pages: jobs ---- */
+.detect-link { font-size: 13px; white-space: nowrap; }
+.detect-hint { margin: var(--space-2) 0 0; font-size: 13px; }

@@ -13,8 +13,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from algrano.cli import resolve_settings
 from algrano.harnesses import HARNESSES
 from algrano.models import AlgranoError
+from algrano.storage import Store
 from algrano.urls import classify_url
 from algrano.web.jobs import Job, channel_link, summary_link
+from algrano.web.lookup import find_channel_info, find_video_info
 
 router = APIRouter()
 
@@ -108,14 +110,23 @@ def new_job(request: Request) -> HTMLResponse:
 
 @router.get("/nuevo/detectar", response_class=HTMLResponse)
 def detect(request: Request, url: str = "", limit: str = "") -> HTMLResponse:
-    kind, error = None, None
+    kind, error, known = None, None, None
     if url.strip():
         try:
             kind = classify_url(url.strip())
         except AlgranoError as e:
             error = str(e)
+        else:
+            store = Store(request.app.state.output)
+            known = (find_video_info if kind == "video" else find_channel_info)(store, url.strip())
     return _render(
-        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip()), limit=limit.strip()
+        request,
+        "partials/detect.html",
+        kind=kind,
+        error=error,
+        known=known,
+        has_url=bool(url.strip()),
+        limit=limit.strip(),
     )
 
 

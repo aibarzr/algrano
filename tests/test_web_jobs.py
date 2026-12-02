@@ -362,3 +362,45 @@ def test_refresh_labels_checkbox_passed(tmp_path):
     assert wait(app.state.jobs, job_id).status == "done"
     assert seen["refresh_labels"] is True
     assert 'name="refresh_labels"' in client.get("/nuevo").text
+
+
+def _seed_library(tmp_path):
+    from algrano.storage import Store, catalog_path, write_json
+
+    store = Store(tmp_path / "output")
+    cdir = store.channel_dir("UC" + "a" * 22, "Mi Canal")
+    slug = store.video_slug(cdir, "jNQXAC9IVRw", "Me at the zoo")
+    store.visible_summary_path(cdir, slug).write_text("# x", encoding="utf-8")
+    write_json(store.video_dir(cdir, slug) / "video.json", {"title": "Me at the zoo"})
+    write_json(
+        catalog_path(cdir),
+        {
+            "channel_url": CHANNEL,
+            "videos": {
+                "aaaaaaaaaaa": {"title": "p1", "status": "pending"},
+                "bbbbbbbbbbb": {"title": "p2", "status": "pending"},
+            },
+        },
+    )
+    return cdir.name, slug
+
+
+def test_detect_known_video_and_channel(tmp_path):
+    cslug, vslug = _seed_library(tmp_path)
+    client = client_for(make_app(tmp_path))
+    text = client.get("/nuevo/detectar", params={"url": VIDEO}).text
+    assert "Ya resumido" in text
+    assert f'href="/c/{cslug}/{vslug}"' in text
+    assert "Regenerar el resumen" in text
+    text = client.get("/nuevo/detectar", params={"url": CHANNEL}).text
+    assert "En biblioteca · 2 pendientes" in text
+    assert f'href="/c/{cslug}"' in text
+
+
+def test_detect_unknown_not_marked(tmp_path):
+    _seed_library(tmp_path)
+    client = client_for(make_app(tmp_path))
+    other = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+    assert "Ya resumido" not in client.get("/nuevo/detectar", params={"url": other}).text
+    text = client.get("/nuevo/detectar", params={"url": "https://www.youtube.com/@otro"}).text
+    assert "En biblioteca" not in text
