@@ -17,7 +17,17 @@
 {% elif job.status == "cancelled" %}
 <div class="callout">Trabajo cancelado.</div>
 {% endif %}
-{% if summary_href or channel_href or job.result.get("counts") or job.result.get("summary_path") %}
+{% if job.result.get("relabel_counts") %}
+<div class="card job-result">
+  <div class="job-counts mono">
+    <span><b>{{ job.result.relabel_counts.clasificados }}</b> clasificados</span>
+    <span><b>{{ job.result.relabel_counts.omitidos }}</b> omitidos</span>
+    <span><b>{{ job.result.relabel_counts.manuales }}</b> manuales conservados</span>
+    <span><b>{{ job.result.relabel_counts.fallidos }}</b> fallidos</span>
+  </div>
+  {% if job.result.get("back_href") %}<a class="btn btn-primary" href="{{ job.result.back_href }}">Volver</a>{% endif %}
+</div>
+{% elif summary_href or channel_href or job.result.get("counts") or job.result.get("summary_path") %}
 <div class="card job-result">
   {% if job.result.get("counts") %}
   <div class="job-counts mono">

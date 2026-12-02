@@ -23,6 +23,10 @@
 </div>
 
 {% include "partials/label_panel.html" %}
+{% if channels %}
+{% from "partials/relabel.html" import relabel_buttons %}
+<div class="lib-relabel"><span class="eyebrow">CLASIFICACIÓN CON IA</span>{{ relabel_buttons() }}</div>
+{% endif %}
 
 <div id="results">
 {% if q.strip() or filtered %}

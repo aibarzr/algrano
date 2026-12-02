@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
 {% from "partials/label_chips.html" import row_labels %}
+{% from "partials/relabel.html" import relabel_buttons %}
 {% block title %}{{ channel.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / CANAL</p>
@@ -21,6 +22,9 @@
 {% endif %}
 {% if profile and profile.pivot %}
 <div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/categoria/{{ pivot_slug }}">{{ profile.pivot.category }}</a>.</div>
+{% endif %}
+{% if channel.counts.summarized %}
+<div class="lib-relabel"><span class="eyebrow">CATEGORÍAS Y ETIQUETAS</span>{{ relabel_buttons(channel.slug) }}</div>
 {% endif %}
 
 {% if channel.url %}

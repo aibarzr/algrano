@@ -253,3 +253,112 @@ def test_jobs_pass_label_settings(tmp_path):
     assert wait(app.state.jobs, job_id).status == "done"
     assert seen["labels_settings"] is not None
     assert seen["labels_settings"].enabled is True
+
+
+def _relabel_result(stopped=False):
+    from algrano.relabel import RelabelResult
+
+    res = RelabelResult()
+    res.counts["clasificados"] = 3
+    res.stopped_by_provider = stopped
+    if stopped:
+        res.error = "límite"
+    return res
+
+
+@pytest.mark.parametrize(
+    ("body", "scope", "back"),
+    [
+        ("only_pending=1", "library", "/"),
+        ("canal=mi-canal", "channel", "/c/mi-canal"),
+        ("canal=mi-canal&video=mi-video&force=1", "video", "/c/mi-canal/mi-video"),
+    ],
+)
+def test_relabel_job_scopes(tmp_path, body, scope, back):
+    seen: dict = {}
+
+    def fake_relabel(store, settings_labels, llm, **kw):
+        seen.update(kw)
+        kw["log"]("Canal: x")
+        return _relabel_result()
+
+    app = make_app(tmp_path, relabel_fn=fake_relabel)
+    client = client_for(app)
+    response = client.post(
+        "/trabajos/reclasificar",
+        content=body,
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    job_id = response.headers["location"].rsplit("/", 1)[1]
+    job = wait(app.state.jobs, job_id)
+    assert job.status == "done"
+    assert job.kind == "relabel"
+    assert job.params["scope"] == scope
+    assert job.result["relabel_counts"]["clasificados"] == 3
+    assert job.result["back_href"] == back
+    assert seen["only_pending"] is ("only_pending" in body)
+    assert seen["force"] is ("force" in body)
+    page = client.get(f"/trabajos/{job_id}")
+    assert "Reclasificar" in page.text and "clasificados" in page.text
+    assert "ETIQUETAS" in client.get("/trabajos").text
+
+
+def test_relabel_job_provider_stop(tmp_path):
+    app = make_app(tmp_path, relabel_fn=lambda *a, **kw: _relabel_result(stopped=True))
+    client = client_for(app)
+    response = client.post(
+        "/trabajos/reclasificar",
+        content="",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    job_id = response.headers["location"].rsplit("/", 1)[1]
+    job = wait(app.state.jobs, job_id)
+    assert job.status == "stopped_by_provider"
+    assert job.result["error"] == "límite"
+
+
+def test_relabel_job_video_without_channel_400(tmp_path):
+    client = client_for(make_app(tmp_path))
+    response = client.post(
+        "/trabajos/reclasificar",
+        content="video=x",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert response.status_code == 400
+
+
+def test_relabel_job_cross_origin_rejected(tmp_path):
+    client = client_for(make_app(tmp_path))
+    response = client.post(
+        "/trabajos/reclasificar",
+        content="",
+        headers={
+            "content-type": "application/x-www-form-urlencoded",
+            "origin": "https://evil.example",
+        },
+    )
+    assert response.status_code == 403
+
+
+def test_refresh_labels_checkbox_passed(tmp_path):
+    seen: dict = {}
+
+    def fake_video(url, **kw):
+        seen.update(kw)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path=str(tmp_path / "x.md"))
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    response = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}&refresh_labels=1",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    job_id = response.headers["location"].rsplit("/", 1)[1]
+    assert wait(app.state.jobs, job_id).status == "done"
+    assert seen["refresh_labels"] is True
+    assert 'name="refresh_labels"' in client.get("/nuevo").text

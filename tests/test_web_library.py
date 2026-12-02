@@ -414,3 +414,16 @@ def test_post_labels_cross_origin_rejected(labeled):
         headers={"Host": "localhost:8765", "Origin": "http://evil.example"},
     )
     assert resp.status_code == 403
+
+
+def test_relabel_buttons_on_pages(labeled):
+    video = labeled.get("/c/demo/video-legacy").text
+    assert 'action="/trabajos/reclasificar"' in video
+    assert 'name="video" value="video-legacy"' in video
+    assert 'name="force" value="1"' in video  # manual: pide confirmación y fuerza
+    auto = labeled.get("/c/demo/video-uno").text
+    assert 'name="force"' not in auto
+    channel = labeled.get("/c/demo").text
+    assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
+    home = labeled.get("/").text
+    assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home

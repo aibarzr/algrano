@@ -27,6 +27,8 @@
       </div>
       <label class="check"><input type="checkbox" name="refresh_summary" value="1" {% if values.get('refresh_summary') %}checked{% endif %}>
         Regenerar el resumen con la transcripción guardada</label>
+      <label class="check"><input type="checkbox" name="refresh_labels" value="1" {% if values.get('refresh_labels') %}checked{% endif %}>
+        Volver a clasificar (categoría y etiquetas)</label>
       <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
         <p class="muted">Cargando opciones del harness…</p>
       </div>

@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from algrano import channel, harnesses, pipeline
+from algrano import channel, harnesses, pipeline, relabel
 from algrano.cli import resolve_settings
 from algrano.harnesses import get_harness
 from algrano.models import AlgranoError, ConfigError, ProviderUnavailableError
@@ -37,7 +37,7 @@ def _now() -> datetime:
 @dataclass
 class Job:
     id: str
-    kind: str  # "video" | "channel"
+    kind: str  # "video" | "channel" | "relabel"
     params: dict[str, Any]
     status: str = "queued"
     created: datetime = field(default_factory=_now)
@@ -99,6 +99,7 @@ class JobManager:
         process_channel: Callable[..., Any] = channel.process_channel,
         make_llm: Callable[[Any], Any] = harnesses.make_llm,
         youtube_factory: Callable[[], Any] = YouTube,
+        relabel_fn: Callable[..., Any] = relabel.relabel,
     ) -> None:
         self.output = Path(output)
         self.config_path = config_path
@@ -106,6 +107,7 @@ class JobManager:
         self._process_channel = process_channel
         self._make_llm = make_llm
         self._youtube_factory = youtube_factory
+        self._relabel = relabel_fn
         self._jobs: dict[str, Job] = {}
         self._queue: queue.Queue[str | None] = queue.Queue()
         self._lock = threading.RLock()
@@ -138,18 +140,48 @@ class JobManager:
         settings = resolve_settings(
             self.config_path, p.get("harness"), p.get("model"), p.get("reasoning_effort"), timeout
         )
-        active = settings.active()
-        label = get_harness(active.harness).label
         stored = {
             "url": url,
             "lang": p.get("lang"),
             "refresh_summary": bool(p.get("refresh_summary")),
+            "refresh_labels": bool(p.get("refresh_labels")),
             "limit": limit if kind == "channel" else None,
             "harness": p.get("harness"),
             "model": p.get("model"),
             "reasoning_effort": p.get("reasoning_effort"),
             "timeout": timeout,
         }
+        return self._enqueue(kind, stored, settings)
+
+    def submit_relabel(self, params: dict[str, Any]) -> Job:
+        """Reclasificación de la biblioteca, un canal (`canal`) o un vídeo (`canal` + `video`)."""
+        p = {k: _clean(v) for k, v in params.items()}
+        canal, video = p.get("canal"), p.get("video")
+        if video and not canal:
+            raise ConfigError("Para reclasificar un vídeo hay que indicar su canal.")
+        if video:
+            scope, target = "video", f"{canal}/{video}"
+        elif canal:
+            scope, target = "channel", canal
+        else:
+            scope, target = "library", "Biblioteca completa"
+        settings = resolve_settings(self.config_path)
+        stored = {
+            "url": target,
+            "scope": scope,
+            "canal": canal,
+            "video": video,
+            "only_pending": bool(p.get("only_pending")),
+            "force": bool(p.get("force")),
+            "lang": None,
+            "refresh_summary": False,
+            "limit": None,
+        }
+        return self._enqueue("relabel", stored, settings)
+
+    def _enqueue(self, kind: str, stored: dict[str, Any], settings: Any) -> Job:
+        active = settings.active()
+        label = get_harness(active.harness).label
         job = Job(
             id=uuid.uuid4().hex[:8],
             kind=kind,
@@ -248,6 +280,9 @@ class JobManager:
                 raise KeyboardInterrupt
             llm = self._make_llm(job.settings)
             store = Store(self.output)
+            if job.kind == "relabel":
+                self._run_relabel(job, store, llm, log)
+                return
             youtube = self._youtube_factory()
             labels = getattr(job.settings, "labels", None)
             labels_settings = labels if labels is not None and labels.enabled else None
@@ -259,6 +294,7 @@ class JobManager:
                     llm=llm,
                     lang=p["lang"],
                     refresh_summary=p["refresh_summary"],
+                    refresh_labels=p.get("refresh_labels", False),
                     labels_settings=labels_settings,
                     log=log,
                 )
@@ -279,6 +315,7 @@ class JobManager:
                     llm=llm,
                     lang=p["lang"],
                     refresh_summary=p["refresh_summary"],
+                    refresh_labels=p.get("refresh_labels", False),
                     labels_settings=labels_settings,
                     limit=p["limit"],
                     log=log,
@@ -304,3 +341,30 @@ class JobManager:
             self._finish(job, "failed", error=str(error))
         except Exception as error:  # noqa: BLE001 - el trabajador no debe morir
             self._finish(job, "failed", error=f"{type(error).__name__}: {error}")
+
+    def _run_relabel(self, job: Job, store: Store, llm: Any, log: Callable[[str], None]) -> None:
+        p = job.params
+        res = self._relabel(
+            store,
+            job.settings.labels,
+            llm,
+            channel=p["canal"],
+            video=p["video"],
+            only_pending=p["only_pending"],
+            force=p["force"],
+            log=log,
+        )
+        log(res.summary_line())
+        if p["video"]:
+            back = f"/c/{p['canal']}/{p['video']}"
+        elif p["canal"]:
+            back = f"/c/{p['canal']}"
+        else:
+            back = "/"
+        self._finish(
+            job,
+            "stopped_by_provider" if res.stopped_by_provider else "done",
+            relabel_counts=dict(res.counts),
+            back_href=back,
+            **({"error": res.error} if res.error else {}),
+        )
