@@ -1,0 +1,35 @@
+{#- Command bar: POST /trabajos. Optional context: `form` (dict of previous values), `error`, `selector_qs`.
+    Include with {% include "partials/command_bar.html" %}. -#}
+{% from "partials/icons.html" import icon %}
+{% set values = form if form is defined and form else (values if values is defined and values else {}) %}
+<form class="command-form" method="post" action="/trabajos">
+  <div class="command-bar">
+    {{ icon("search", 20, "muted") }}
+    <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required autofocus autocomplete="off"
+           aria-label="URL de YouTube" placeholder="Pega una URL de vídeo o canal de YouTube"
+           hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
+           hx-target="#detect" hx-swap="innerHTML">
+    <span id="detect" class="detect"></span>
+    <button type="submit" class="btn btn-primary btn-submit" aria-label="Sintetizar"><span class="btn-label">Sintetizar</span> {{ icon("arrow-right", 16) }}</button>
+  </div>
+  <details class="options"{% if values.get('limit') or values.get('lang') or values.get('harness') or values.get('model') %} open{% endif %}>
+    <summary>Opciones {{ icon("chevron-down", 16) }}</summary>
+    <div class="options-body">
+      <div class="grid-2">
+        <div class="field">
+          <label for="lang">Idioma de los subtítulos</label>
+          <input type="text" id="lang" name="lang" value="{{ values.get('lang', '') }}" placeholder="por defecto: es, luego en">
+        </div>
+        <div class="field" id="limit-field" {% if not values.get('limit') %}hidden{% endif %}>
+          <label for="limit">Límite de vídeos recientes (solo canales)</label>
+          <input type="number" id="limit" name="limit" min="1" value="{{ values.get('limit', '') }}" placeholder="todos">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="refresh_summary" value="1" {% if values.get('refresh_summary') %}checked{% endif %}>
+        Regenerar el resumen con la transcripción guardada</label>
+      <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
+        <p class="muted">Cargando opciones del harness…</p>
+      </div>
+    </div>
+  </details>
+</form>

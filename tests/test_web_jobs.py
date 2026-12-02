@@ -149,7 +149,7 @@ def test_invalid_url_400(tmp_path):
     client = client_for(make_app(tmp_path))
     response = client.post("/trabajos", data={"url": "https://example.com/x"})
     assert response.status_code == 400
-    assert "flash error" in response.text
+    assert "callout-error" in response.text
     assert client.app.state.jobs.list() == []
 
 
@@ -202,14 +202,33 @@ def test_sse_stream(tmp_path):
     with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
         body = "".join(response.iter_text())
     assert "event: log" in body
-    assert "<div>uno &lt;b&gt;</div>" in body
-    assert "<div>dos</div>" in body
+    assert '<span class="log-line">uno &lt;b&gt;</span>' in body
+    assert '<span class="log-line">dos</span>' in body
     assert "event: done" in body
     assert body.index("event: done") > body.index("dos")
-    assert "Terminado" in body
+    assert "Completado" in body
 
 
 def test_job_not_found(tmp_path):
     client = client_for(make_app(tmp_path))
     assert client.get("/trabajos/nada").status_code == 404
     assert client.get("/trabajos/nada/stream").status_code == 404
+
+
+def test_active_jobs_fragment(tmp_path):
+    release = threading.Event()
+
+    def fake_video(url, **kw):
+        release.wait(5)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    assert client.get("/trabajos/activos").text == ""
+    job = app.state.jobs.submit({"url": VIDEO})
+    text = client.get("/trabajos/activos").text
+    assert "activity-dot" in text and ">1<" not in text and text.endswith("1")
+    assert "1 trabajo en curso" in text
+    release.set()
+    wait(app.state.jobs, job.id)
+    assert client.get("/trabajos/activos").text == ""

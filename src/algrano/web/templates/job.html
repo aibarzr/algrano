@@ -2,27 +2,43 @@
 {% block title %}Trabajo {{ job.id if job else "" }}{% endblock %}
 {% block content %}
 {% if not job %}
+<div class="eyebrow">TRABAJO</div>
 <h1>Trabajo no encontrado</h1>
 <p class="muted">Los trabajos se guardan en memoria y se pierden al reiniciar. <a href="/trabajos">Volver a la lista</a>.</p>
 {% else %}
-<h1>Trabajo {{ job.id }} · {{ "Canal" if job.kind == "channel" else "Vídeo" }}</h1>
-<div class="card">
-  <p><strong>URL:</strong> {{ job.params.url }}</p>
-  <p class="muted">
-    Harness: {{ harness_label }} · Modelo: {{ job.model or "por defecto" }} · Razonamiento: {{ job.reasoning_effort or "por defecto" }}
-    {% if job.params.lang %}· Idioma: {{ job.params.lang }}{% endif %}
-    {% if job.params.limit %}· Límite: {{ job.params.limit }}{% endif %}
-    {% if job.params.refresh_summary %}· Regenerar resumen{% endif %}
-  </p>
-</div>
+<div class="eyebrow">TRABAJO <span class="mono">{{ job.id }}</span></div>
+<h1 class="job-title">{{ "Canal" if job.kind == "channel" else "Vídeo" }} <span class="mono job-url">{{ job.params.url }}</span></h1>
+<dl class="job-meta mono">
+  <div><dt>harness</dt><dd>{{ harness_label }}</dd></div>
+  <div><dt>modelo</dt><dd>{{ job.model or "por defecto" }}</dd></div>
+  <div><dt>razonamiento</dt><dd>{{ job.reasoning_effort or "por defecto" }}</dd></div>
+  <div><dt>idioma</dt><dd>{{ job.params.lang or "por defecto" }}</dd></div>
+  {% if job.kind == "channel" %}<div><dt>límite</dt><dd>{{ job.params.limit or "todos" }}</dd></div>{% endif %}
+  <div><dt>regenerar</dt><dd>{{ "sí" if job.params.refresh_summary else "no" }}</dd></div>
+  <div><dt>creado</dt><dd>{{ job.created.strftime("%H:%M:%S") }}</dd></div>
+  <div><dt>iniciado</dt><dd>{{ job.started.strftime("%H:%M:%S") if job.started else "—" }}</dd></div>
+  <div><dt>terminado</dt><dd>{{ job.finished.strftime("%H:%M:%S") if job.finished else "—" }}</dd></div>
+</dl>
 <div {% if job.is_active %}hx-ext="sse" sse-connect="/trabajos/{{ job.id }}/stream" sse-close="done"{% endif %}>
-  <div class="card" id="job-state" {% if job.is_active %}sse-swap="done"{% endif %}>
+  <div id="job-state" {% if job.is_active %}sse-swap="done"{% endif %}>
     {% include "partials/job_state.html" %}
   </div>
   <h2>Registro</h2>
   <div class="log" id="job-log" {% if job.is_active %}sse-swap="log" hx-swap="beforeend"{% endif %}>
-    {%- if not job.is_active %}{% for line in job.lines %}<div>{{ line }}</div>{% endfor %}{% endif -%}
+    {%- if not job.is_active %}{% for line in job.lines %}<span class="log-line">{{ line }}</span>{% endfor %}{% endif -%}
   </div>
 </div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if job and job.is_active %}
+<script>
+  (function () {
+    var log = document.getElementById('job-log');
+    if (!log) return;
+    new MutationObserver(function () { log.scrollTop = log.scrollHeight; })
+      .observe(log, { childList: true });
+  })();
+</script>
 {% endif %}
 {% endblock %}

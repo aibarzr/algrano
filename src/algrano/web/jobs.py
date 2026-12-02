@@ -23,10 +23,10 @@ ACTIVE = ("queued", "running")
 STATUS_LABELS = {
     "queued": "En cola",
     "running": "En curso",
-    "done": "Terminado",
+    "done": "Completado",
     "failed": "Fallido",
     "cancelled": "Cancelado",
-    "stopped_by_provider": "Detenido por el proveedor",
+    "stopped_by_provider": "Detenido por proveedor",
 }
 
 

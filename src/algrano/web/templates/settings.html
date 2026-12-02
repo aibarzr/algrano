@@ -1,98 +1,98 @@
+{% from "partials/icons.html" import icon %}
 {% extends "base.html" %}
 {% block title %}Ajustes{% endblock %}
+{% block wrap_class %}wrap-read{% endblock %}
 {% block content %}
 {% macro effective(item) -%}
-  {% if item %}
-  <div class="hint">Efectivo: <strong>{{ item.value if item.value not in (none, "") else "—" }}</strong>
-    <span class="muted">({{ item.origin }})</span></div>
-  {% else %}
-  <div class="hint">Efectivo: —</div>
-  {% endif %}
+<p class="field-hint">Efectivo: {% if item %}{{ item.value if item.value not in (none, "") else "—" }} · {{ item.origin }}{% else %}—{% endif %}</p>
 {%- endmacro %}
 
-<h1>Ajustes</h1>
+<header class="settings-head">
+  <p class="eyebrow">CONFIGURACIÓN</p>
+  <h1>Ajustes</h1>
+</header>
 
-{% if ok %}<div class="flash">Configuración guardada en {{ path }}. Copia anterior en {{ path }}.bak.</div>{% endif %}
-{% for msg in errors %}<div class="flash error" role="alert">{{ msg }}</div>{% endfor %}
-{% if settings %}{% for w in settings.warnings %}<div class="flash warn">{{ w }}</div>{% endfor %}{% endif %}
+{% if ok %}<div class="callout callout-ok" role="status">Configuración guardada en {{ path }}. Copia anterior en {{ path }}.bak.</div>{% endif %}
+{% for msg in errors %}<div class="callout callout-error" role="alert">{{ msg }}</div>{% endfor %}
+{% if settings %}{% for w in settings.warnings %}<div class="callout callout-warn">{{ w }}</div>{% endfor %}{% endif %}
 
-<div class="card">
-  <p class="muted" style="margin: 0">
-    Guardar reescribe <code>{{ path }}</code> sin sus comentarios; antes se guarda una copia en
-    <code>{{ path }}.bak</code>. Las variables de entorno y el archivo <code>.env</code> tienen
-    prioridad sobre este archivo: si una de ellas define un valor, es el efectivo aunque lo cambies aquí.
-  </p>
+<div class="callout callout-warn callout-row">
+  {{ icon("alert-triangle", 16) }}
+  <div>
+    <p>Guardar reescribe <code>{{ path }}</code> sin sus comentarios; antes se guarda una copia en <code>{{ path }}.bak</code>.</p>
+    <p>Las variables de entorno y el archivo <code>.env</code> tienen prioridad sobre este archivo: si una de ellas define un valor, es el efectivo aunque lo cambies aquí.</p>
+  </div>
 </div>
 
-<form method="post" action="/ajustes">
-  <div class="card">
+<form method="post" action="/ajustes" class="settings-form">
+  <section class="card">
     <h2>General</h2>
-    <div class="field">
-      <label for="harness">Harness por defecto</label>
-      <select id="harness" name="harness">
-        <option value="" {% if not fields.harness %}selected{% endif %}>Por defecto ({{ default_harness }})</option>
-        {% for name, h in harnesses.items() %}
-        <option value="{{ name }}" {% if fields.harness == name %}selected{% endif %}>{{ h.label }} ({{ name }})</option>
-        {% endfor %}
-      </select>
-      {% if view %}<div class="hint">Efectivo: <strong>{{ view.harness.value }}</strong>
-        <span class="muted">({{ view.harness.origin }})</span></div>{% endif %}
-    </div>
-    <div class="field">
-      <label for="timeout">Timeout global (segundos)</label>
-      <input id="timeout" name="timeout" type="number" min="0" step="any"
-             value="{{ fields.timeout }}" placeholder="{{ default_timeout }}">
-      {{ effective(view.timeout if view else none) }}
-    </div>
-  </div>
-
-  {% for name, h in harnesses.items() %}
-  <div class="card">
-    <h2>{{ h.label }} <span class="muted">({{ name }})</span></h2>
-
-    <div class="field">
-      <label for="{{ name }}-model">Modelo</label>
-      <input id="{{ name }}-model" name="{{ name }}.model" type="text"
-             value="{{ fields[name ~ '.model'] }}" placeholder="por defecto">
-      {{ effective(view[name]['model'] if view else none) }}
-    </div>
-
-    <div class="field">
-      <label for="{{ name }}-effort">Razonamiento</label>
-      <select id="{{ name }}-effort" name="{{ name }}.reasoning_effort">
-        <option value="">por defecto</option>
-        {% for effort in h.efforts %}
-        <option value="{{ effort }}" {% if fields[name ~ '.reasoning_effort'] == effort %}selected{% endif %}>{{ effort }}</option>
-        {% endfor %}
-      </select>
-      {{ effective(view[name]['reasoning_effort'] if view else none) }}
-    </div>
-
-    <div class="field">
-      <label for="{{ name }}-timeout">Timeout (segundos)</label>
-      <input id="{{ name }}-timeout" name="{{ name }}.timeout" type="number" min="0" step="any"
-             value="{{ fields[name ~ '.timeout'] }}" placeholder="global">
-      {{ effective(view[name]['timeout'] if view else none) }}
-    </div>
-
-    <div class="field">
-      <label for="{{ name }}-bin">Ejecutable</label>
-      <input id="{{ name }}-bin" name="{{ name }}.bin" type="text"
-             value="{{ fields[name ~ '.bin'] }}" placeholder="{{ h.default_bin }}">
-      {{ effective(view[name]['bin'] if view else none) }}
-      <div class="hint">
-        {% if bin_found[name] %}
-        <span class="badge found">binario encontrado</span>
-        {% else %}
-        <span class="badge missing">binario no encontrado</span>
-        {% endif %}
+    <div class="grid-2">
+      <div class="field">
+        <label for="harness">Harness por defecto</label>
+        <select id="harness" name="harness">
+          <option value="" {% if not fields.harness %}selected{% endif %}>Por defecto ({{ default_harness }})</option>
+          {% for name, h in harnesses.items() %}
+          <option value="{{ name }}" {% if fields.harness == name %}selected{% endif %}>{{ h.label }} ({{ name }})</option>
+          {% endfor %}
+        </select>
+        {{ effective(view.harness if view else none) }}
+      </div>
+      <div class="field">
+        <label for="timeout">Timeout global (segundos)</label>
+        <input id="timeout" name="timeout" type="number" min="0" step="any"
+               value="{{ fields.timeout }}" placeholder="{{ default_timeout }}">
+        {{ effective(view.timeout if view else none) }}
       </div>
     </div>
-  </div>
+  </section>
+
+  {% for name, h in harnesses.items() %}
+  <section class="card">
+    <div class="card-head">
+      <h3>{{ h.label }} <span class="muted">({{ name }})</span></h3>
+      {% if bin_found[name] %}
+      <span class="badge badge-summarized">BIN: ENCONTRADO</span>
+      {% else %}
+      <span class="badge badge-failed">BIN: NO ENCONTRADO</span>
+      {% endif %}
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="{{ name }}-model">Modelo</label>
+        <input id="{{ name }}-model" name="{{ name }}.model" type="text"
+               value="{{ fields[name ~ '.model'] }}" placeholder="por defecto">
+        {{ effective(view[name]['model'] if view else none) }}
+      </div>
+      <div class="field">
+        <label for="{{ name }}-effort">Razonamiento</label>
+        <select id="{{ name }}-effort" name="{{ name }}.reasoning_effort">
+          <option value="">por defecto</option>
+          {% for effort in h.efforts %}
+          <option value="{{ effort }}" {% if fields[name ~ '.reasoning_effort'] == effort %}selected{% endif %}>{{ effort }}</option>
+          {% endfor %}
+        </select>
+        {{ effective(view[name]['reasoning_effort'] if view else none) }}
+      </div>
+      <div class="field">
+        <label for="{{ name }}-timeout">Timeout (segundos)</label>
+        <input id="{{ name }}-timeout" name="{{ name }}.timeout" type="number" min="0" step="any"
+               value="{{ fields[name ~ '.timeout'] }}" placeholder="global">
+        {{ effective(view[name]['timeout'] if view else none) }}
+      </div>
+      <div class="field">
+        <label for="{{ name }}-bin">Ejecutable</label>
+        <input id="{{ name }}-bin" name="{{ name }}.bin" type="text"
+               value="{{ fields[name ~ '.bin'] }}" placeholder="{{ h.default_bin }}">
+        {{ effective(view[name]['bin'] if view else none) }}
+      </div>
+    </div>
+  </section>
   {% endfor %}
 
-  <div class="row">
-    <button class="primary" type="submit">Guardar ajustes</button>
+  <div class="save-bar spread">
+    <span class="mono muted">{{ path }}</span>
+    <button class="btn-primary" type="submit">Guardar</button>
   </div>
 </form>
 {% endblock %}

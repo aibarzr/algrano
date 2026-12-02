@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" width="320" height="72" fill="none">
+  <!-- Wordmark: 'algrano' -->
+  <!-- Note: Use fill="#FFFFFF" for Dark Mode and fill="#09090B" for Light Mode -->
+  <text x="8" y="52" font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif" font-weight="800" font-size="52" letter-spacing="-2" fill="#09090B">algrano</text>
+  
+  <!-- Focus Dot / Multimodal Convergence Isotype -->
+  <g transform="translate(216, 40)">
+    <circle cx="0" cy="0" r="10.5" fill="#10B981"/>
+    <!-- Three converging rays representing Video, Audio, and Text -->
+    <path d="M-8.8 -4.2 L-1.5 -1" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
+    <path d="M-9.8 0 L-1.5 0" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
+    <path d="M-8.8 4.2 L-1.5 1" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
+    <!-- Core synthesis point -->
+    <circle cx="1.5" cy="0" r="2" fill="#FFFFFF"/>
+  </g>
+</svg>
