@@ -2,7 +2,9 @@
     Include with {% include "partials/command_bar.html" %}. -#}
 {% from "partials/icons.html" import icon %}
 {% set values = form if form is defined and form else (values if values is defined and values else {}) %}
-<form class="command-form" method="post" action="/trabajos">
+<form class="command-form" method="post" action="/trabajos"
+      hx-post="/trabajos" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
+      hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }">
   <div class="command-bar">
     {{ icon("search", 20, "muted") }}
     <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required autofocus autocomplete="off"
@@ -12,6 +14,7 @@
     <span id="detect" class="detect"></span>
     <button type="submit" class="btn btn-primary btn-submit" aria-label="Sintetizar"><span class="btn-label">Sintetizar</span> {{ icon("arrow-right", 16) }}</button>
   </div>
+  <div id="command-error" class="command-error">{% if error %}{% include "partials/command_error.html" %}{% endif %}</div>
   <p id="detect-hint" class="detect-hint muted" hidden></p>
   <details class="options"{% if values.get('limit') or values.get('lang') or values.get('harness') or values.get('model') %} open{% endif %}>
     <summary>Opciones {{ icon("chevron-down", 16) }}</summary>

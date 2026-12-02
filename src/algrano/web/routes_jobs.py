@@ -147,7 +147,11 @@ async def create_job(request: Request):
     try:
         job = request.app.state.jobs.submit(params)
     except AlgranoError as e:
+        if request.headers.get("hx-request"):
+            return _render(request, "partials/command_error.html", status_code=400, error=str(e))
         return _form_page(request, values, str(e), 400)
+    if request.headers.get("hx-request"):
+        return HTMLResponse("", headers={"HX-Redirect": f"/trabajos/{job.id}"})
     return RedirectResponse(f"/trabajos/{job.id}", status_code=303)
 
 

@@ -297,6 +297,49 @@ def test_jobs_list_shows_titles_and_relative_time(tmp_path):
     assert ">https://www.youtube.com/@otro</td>" in client_for(app).get("/trabajos/tabla").text
 
 
+def test_htmx_submit_error_returns_fragment(tmp_path):
+    client = client_for(make_app(tmp_path))
+    r = client.post(
+        "/trabajos",
+        content="url=hola",
+        headers={"HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert r.status_code == 400
+    assert 'role="alert"' in r.text
+    assert "<html" not in r.text and "command-form" not in r.text
+
+
+def test_htmx_submit_success_redirects(tmp_path):
+    app = make_app(tmp_path, process_video=lambda url, **kw: VideoResult("x" * 11, "summarized"))
+    client = client_for(app)
+    r = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}",
+        headers={"HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 200
+    assert r.headers["HX-Redirect"].startswith("/trabajos/")
+    assert "Location" not in r.headers
+
+
+def test_plain_submit_error_still_renders_page(tmp_path):
+    client = client_for(make_app(tmp_path))
+    r = client.post(
+        "/trabajos", content="url=hola", headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
+    assert r.status_code == 400
+    assert "<html" in r.text
+    assert 'id="command-error"' in r.text and 'role="alert"' in r.text
+
+
+def test_command_bar_wired_for_htmx(tmp_path):
+    for path in ("/", "/nuevo"):
+        text = client_for(make_app(tmp_path)).get(path).text
+        assert 'hx-post="/trabajos"' in text
+        assert 'id="command-error"' in text
+
+
 def test_job_not_found(tmp_path):
     client = client_for(make_app(tmp_path))
     assert client.get("/trabajos/nada").status_code == 404
