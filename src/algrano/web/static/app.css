@@ -432,3 +432,14 @@ main:focus { outline: none; }
 .seg-back { flex: none; padding: 0; border: 0; background: none; color: var(--color-link); font: 500 12px/1.4 var(--font-body); cursor: pointer; }
 .seg-back:hover { text-decoration: underline; }
 #panel-resumen .flash-hit { background: var(--color-accent-subtle); border-radius: var(--radius-md); box-shadow: 0 0 0 4px var(--color-accent-subtle); transition: background 0.4s; }
+
+/* ---- pages: jobs ---- */
+.detect-link { font-size: 13px; white-space: nowrap; }
+.detect-hint { margin: var(--space-2) 0 0; font-size: 13px; }
+.job-target.has-title { font: 500 14px/1.4 var(--font-sans, inherit); color: var(--text-primary); }
+.job-when { white-space: nowrap; color: var(--text-secondary); }
+.job-progress { margin-bottom: var(--space-4); }
+.job-progress-text { margin: 0 0 var(--space-2); font-size: 13px; color: var(--text-secondary); }
+.job-progress-text b { color: var(--text-primary); }
+.job-progress .progress > span { transition: width var(--duration-fast, 150ms) ease; }
+@media (prefers-reduced-motion: reduce) { .job-progress .progress > span { transition: none; } }

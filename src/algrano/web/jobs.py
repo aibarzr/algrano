@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import uuid
 from collections.abc import Callable
@@ -30,6 +31,26 @@ STATUS_LABELS = {
 }
 
 
+_POSITION_RE = re.compile(r"^\[(\d+)/(\d+)\] ")
+
+
+def update_progress(progress: dict[str, int], line: str) -> bool:
+    """Actualiza `progress` {done,total,failed} a partir de una línea de log del canal.
+
+    `[n/total] título` marca que se empieza el vídeo n (hechos: n-1); `Error: ...` es un
+    vídeo fallido. Devuelve True si algo cambió."""
+    before = dict(progress)
+    match = _POSITION_RE.match(line)
+    if match:
+        position, total = int(match.group(1)), int(match.group(2))
+        if total > 0 and 1 <= position <= total:
+            progress["total"] = total
+            progress["done"] = position - 1
+    elif line.startswith("Error: "):
+        progress["failed"] += 1
+    return progress != before
+
+
 def _now() -> datetime:
     return datetime.now().astimezone()
 
@@ -49,6 +70,7 @@ class Job:
     model: str | None = None
     reasoning_effort: str | None = None
     cancel_requested: bool = False
+    progress: dict[str, int] = field(default_factory=lambda: {"done": 0, "total": 0, "failed": 0})
     settings: Any = None
 
     @property
@@ -224,13 +246,13 @@ class JobManager:
                 job.cancel_requested = True
             return job
 
-    def snapshot(self, job_id: str, start: int) -> tuple[list[str], bool] | None:
-        """Líneas desde `start` y si el trabajo ya terminó, de forma consistente."""
+    def snapshot(self, job_id: str, start: int) -> tuple[list[str], bool, dict[str, int]] | None:
+        """Líneas desde `start`, si el trabajo ya terminó y su progreso, de forma consistente."""
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None:
                 return None
-            return list(job.lines[start:]), not job.is_active
+            return list(job.lines[start:]), not job.is_active, dict(job.progress)
 
     def shutdown(self) -> None:
         with self._lock:
@@ -273,6 +295,8 @@ class JobManager:
                 if job.cancel_requested:
                     raise KeyboardInterrupt
                 job.lines.append(message)
+                if job.kind == "channel":
+                    update_progress(job.progress, message)
 
         p = job.params
         try:
@@ -327,6 +351,11 @@ class JobManager:
                     "pending": res.pending,
                 }
                 index = str(res.index_path) if res.index_path else None
+                with self._lock:
+                    total = sum(counts.values())
+                    job.progress.update(
+                        total=total, done=total - res.pending, failed=res.failed
+                    )
                 self._finish(
                     job,
                     "stopped_by_provider" if res.stopped_by_provider else "done",
