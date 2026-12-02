@@ -91,15 +91,21 @@
 
 <section id="panel-transcripcion" role="tabpanel" aria-labelledby="tab-transcripcion" hidden>
   <p class="field-hint">Los segmentos citados en el resumen aparecen resaltados.</p>
+  <div class="transcript-search field">
+    <label for="transcript-q" class="sr-only">Buscar en la transcripción</label>
+    <input type="search" id="transcript-q" placeholder="Buscar en la transcripción" autocomplete="off">
+    <span id="transcript-count" class="num" role="status" aria-live="polite"></span>
+  </div>
   <div class="transcript">
   {% for s in v.segments %}
     <div class="seg{% if s.cited %} cited{% endif %}" id="seg-{{ s.id }}">
       <a class="chip-ts" href="{{ v.url }}&amp;t={{ s.seconds }}s" data-seconds="{{ s.seconds }}" target="_blank" rel="noopener">{{ s.label }}</a>
-      <span>{{ s.text }}</span>
+      <span class="seg-text">{{ s.text }}</span>
+      {% if s.cited %}<button type="button" class="seg-back" data-seconds="{{ s.seconds }}">Ver en la síntesis</button>{% endif %}
     </div>
   {% endfor %}
   </div>
 </section>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/player.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/player.js"></script><script src="/static/transcript.js"></script>{% endblock %}

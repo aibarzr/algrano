@@ -399,3 +399,14 @@ input[type=number].lib-limit { width: 160px; }
   /* cabecera 37px + vídeo 56vw */
   body.has-mini-player main { padding-bottom: calc(37px + 56vw + var(--space-6)); }
 }
+
+/* ---- página de vídeo: búsqueda en la transcripción y enlaces a la síntesis ---- */
+.transcript-search { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); max-width: 480px; }
+.transcript-search input { flex: 1; }
+.transcript-search .num { white-space: nowrap; min-width: 9ch; }
+.transcript .seg[hidden] { display: none; }
+.transcript .seg .seg-text { flex: 1; min-width: 0; }
+.transcript mark { background: var(--color-accent-subtle); color: var(--color-accent-primary); border-radius: 2px; padding: 0 2px; }
+.seg-back { flex: none; padding: 0; border: 0; background: none; color: var(--color-link); font: 500 12px/1.4 var(--font-body); cursor: pointer; }
+.seg-back:hover { text-decoration: underline; }
+#panel-resumen .flash-hit { background: var(--color-accent-subtle); border-radius: var(--radius-md); box-shadow: 0 0 0 4px var(--color-accent-subtle); transition: background 0.4s; }

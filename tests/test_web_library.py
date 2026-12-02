@@ -446,3 +446,11 @@ def test_video_header_toolbar_and_reason_in_form(labeled):
     form = html[html.index('id="labels-form"') :]
     assert "Motivo de la clasificación:</strong> Habla de pasta" in form
     assert html.index("Habla de pasta") > html.index('id="labels-form"')
+
+
+def test_transcript_search_and_backlinks_markup(labeled):
+    html = labeled.get("/c/demo/video-uno").text
+    assert 'id="transcript-q"' in html and "Buscar en la transcripción" in html
+    assert 'id="transcript-count"' in html and "/static/transcript.js" in html
+    assert html.count('class="seg-back"') == html.count('class="seg cited"')
+    assert 'class="badge badge-source"' not in html
