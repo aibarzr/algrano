@@ -23,6 +23,7 @@ from algrano.storage import (
     transcript_path,
 )
 from algrano.urls import canonical_video_url
+from algrano.web.timefmt import fecha
 
 STATUSES = ("summarized", "pending", "no_subtitles", "failed")
 STATUS_LABELS = {
@@ -72,8 +73,7 @@ def parse_date(upload_date: str | None) -> date | None:
 
 
 def format_date(upload_date: str | None) -> str:
-    parsed = parse_date(upload_date)
-    return parsed.isoformat() if parsed else "—"
+    return fecha(parse_date(upload_date))
 
 
 def _sort_key(row: dict) -> tuple[int, int, str]:

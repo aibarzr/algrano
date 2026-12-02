@@ -133,7 +133,7 @@ def test_home_has_command_bar(client):
     html = client.get("/").text
     assert 'action="/trabajos"' in html and 'name="url"' in html
     assert "Condensa un vídeo o un canal" in html
-    assert "RESUMIDOS" in html and "4 / 7" in html and 'class="progress' not in html
+    assert "resumidos" in html and "4 / 7" in html and 'class="progress' not in html
 
 
 def test_search(client):
@@ -588,3 +588,14 @@ def test_home_results_paginate_and_keep_filters(tmp_path):
     assert "categoria=redes" in html and "q=titulo" in html and "pagina=3" in html
     assert "#explorar" in html.split('rel="next"')[0].rsplit("<a", 1)[1]
     assert "Página 1 de 3" in c.get("/?q=titulo").text
+
+
+def test_fecha_filter_formats_short_spanish_dates():
+    from datetime import date
+
+    from algrano.web.timefmt import fecha
+
+    assert fecha("2026-12-01T10:00:00+00:00") == "1 dic 2026"
+    assert fecha("20260105") == "5 ene 2026"
+    assert fecha(date(2026, 3, 9)) == "9 mar 2026"
+    assert fecha(None) == "—" and fecha("x") == "—"

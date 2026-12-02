@@ -29,7 +29,7 @@
     <h2>General</h2>
     <div class="grid-2">
       <div class="field">
-        <label for="harness">Harness por defecto</label>
+        <label for="harness">Motor por defecto</label>
         <select id="harness" name="harness">
           <option value="" {% if not fields.harness %}selected{% endif %}>Por defecto ({{ default_harness }})</option>
           {% for name, h in harnesses.items() %}
@@ -39,7 +39,7 @@
         {{ effective(view.harness if view else none) }}
       </div>
       <div class="field">
-        <label for="timeout">Timeout global (segundos)</label>
+        <label for="timeout">Tiempo límite global (segundos)</label>
         <input id="timeout" name="timeout" type="number" min="0" step="any"
                value="{{ fields.timeout }}" placeholder="{{ default_timeout }}">
         {{ effective(view.timeout if view else none) }}
@@ -52,9 +52,9 @@
     <div class="card-head">
       <h3>{{ h.label }} <span class="muted">({{ name }})</span></h3>
       {% if bin_found[name] %}
-      <span class="badge badge-summarized">BIN: ENCONTRADO</span>
+      <span class="badge badge-summarized">Ejecutable encontrado</span>
       {% else %}
-      <span class="badge badge-failed">BIN: NO ENCONTRADO</span>
+      <span class="badge badge-failed">Ejecutable no encontrado</span>
       {% endif %}
     </div>
     <div class="grid-2">
@@ -75,7 +75,7 @@
         {{ effective(view[name]['reasoning_effort'] if view else none) }}
       </div>
       <div class="field">
-        <label for="{{ name }}-timeout">Timeout (segundos)</label>
+        <label for="{{ name }}-timeout">Tiempo límite (segundos)</label>
         <input id="{{ name }}-timeout" name="{{ name }}.timeout" type="number" min="0" step="any"
                value="{{ fields[name ~ '.timeout'] }}" placeholder="global">
         {{ effective(view[name]['timeout'] if view else none) }}

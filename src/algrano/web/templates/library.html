@@ -36,11 +36,11 @@
     <div class="lib-row-main">
       <strong>{{ c.name }}</strong>
       <span class="num lib-counts">
-        {{ c.counts.summarized }} {{ 'RESUMIDO' if c.counts.summarized == 1 else 'RESUMIDOS' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'PENDIENTE' if c.counts.pending == 1 else 'PENDIENTES' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'FALLIDO' if c.counts.failed == 1 else 'FALLIDOS' }}{% endif %}
+        {{ c.counts.summarized }} {{ 'resumido' if c.counts.summarized == 1 else 'resumidos' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'pendiente' if c.counts.pending == 1 else 'pendientes' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} sin subtítulos{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'fallido' if c.counts.failed == 1 else 'fallidos' }}{% endif %}
       </span>
     </div>
     <span class="num lib-ratio" title="{{ c.counts.summarized }} de {{ c.total }} resumidos"><span class="sr-only">{{ c.counts.summarized }} de {{ c.total }} resumidos</span><span aria-hidden="true">{{ c.counts.summarized }} / {{ c.total }}</span></span>
-    <span class="date">{% if c.updated_at %}{{ c.updated_at[:10] }}{% endif %}</span>
+    <span class="date">{% if c.updated_at %}{{ c.updated_at|fecha }}{% endif %}</span>
   </a>
   {% endfor %}
 </div>

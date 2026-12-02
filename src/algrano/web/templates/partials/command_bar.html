@@ -12,12 +12,12 @@
            hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
            hx-include="#limit" hx-target="#detect" hx-swap="innerHTML">
     <span id="detect" class="detect"></span>
-    <button type="submit" class="btn btn-primary btn-submit" aria-label="Sintetizar"><span class="btn-label">Sintetizar</span> {{ icon("arrow-right", 16) }}</button>
+    <button type="submit" class="btn btn-primary btn-submit" aria-label="Resumir vídeo o canal"><span class="btn-label">Resumir</span> {{ icon("arrow-right", 16) }}</button>
   </div>
   <div id="command-error" class="command-error">{% if error %}{% include "partials/command_error.html" %}{% endif %}</div>
   <p id="detect-hint" class="detect-hint muted" hidden></p>
   <details class="options"{% if values.get('limit') or values.get('lang') or values.get('harness') or values.get('model') %} open{% endif %}>
-    <summary>Opciones {{ icon("chevron-down", 16) }}</summary>
+    <summary>Opciones avanzadas {{ icon("chevron-down", 16) }}</summary>
     <div class="options-body">
       <div class="grid-2">
         <div class="field">
@@ -34,7 +34,7 @@
       <label class="check"><input type="checkbox" name="refresh_labels" value="1" {% if values.get('refresh_labels') %}checked{% endif %}>
         Volver a clasificar (categoría y etiquetas)</label>
       <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-        <p class="muted">Cargando opciones del harness…</p>
+        <p class="muted">Cargando opciones del motor…</p>
       </div>
     </div>
   </details>

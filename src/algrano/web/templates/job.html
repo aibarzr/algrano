@@ -9,7 +9,7 @@
 <div class="eyebrow">TRABAJO <span class="mono">{{ job.id }}</span></div>
 <h1 class="job-title">{{ {"channel": "Canal", "relabel": "Reclasificar"}.get(job.kind, "Vídeo") }} <span class="mono job-url">{{ job.params.url }}</span></h1>
 <dl class="job-meta mono">
-  <div><dt>harness</dt><dd>{{ harness_label }}</dd></div>
+  <div><dt>motor</dt><dd>{{ harness_label }}</dd></div>
   <div><dt>modelo</dt><dd>{{ job.model or "por defecto" }}</dd></div>
   <div><dt>razonamiento</dt><dd>{{ job.reasoning_effort or "por defecto" }}</dd></div>
   {% if job.kind == "relabel" %}

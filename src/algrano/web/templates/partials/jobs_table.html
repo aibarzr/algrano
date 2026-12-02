@@ -2,12 +2,12 @@
 {% if jobs %}
 <div class="table-wrap">
 <table class="jobs-list">
-  <thead><tr><th>ID</th><th>Tipo</th><th>Objetivo</th><th>Harness</th><th>Creado</th><th>Estado</th></tr></thead>
+  <thead><tr><th>ID</th><th>Tipo</th><th>Objetivo</th><th>Motor</th><th>Creado</th><th>Estado</th></tr></thead>
   <tbody>
   {% for job in jobs %}
     <tr>
       <td><a class="mono" href="/trabajos/{{ job.id }}">{{ job.id }}</a></td>
-      <td>{% if job.kind == "channel" %}<span class="badge badge-channel">CANAL</span>{% elif job.kind == "relabel" %}<span class="badge">ETIQUETAS</span>{% else %}<span class="badge badge-source">VIDEO</span>{% endif %}</td>
+      <td>{% if job.kind == "channel" %}<span class="badge badge-channel">CANAL</span>{% elif job.kind == "relabel" %}<span class="badge">ETIQUETAS</span>{% else %}<span class="badge badge-source">VÍDEO</span>{% endif %}</td>
       {% set title = (titles or {}).get(job.id) %}
       <td class="job-target{% if title %} has-title{% endif %}" title="{{ job.params.url }}">{{ title or job.params.url }}</td>
       <td class="mono">{{ job.harness }}</td>
