@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from algrano.models import Point, Segment, Summary, Transcript
+from algrano.models import Labels, Point, Segment, Summary, Transcript
 from algrano.urls import timestamp_url
 
 _AUTO_WARNING = "> Aviso: resumen basado en subtítulos automáticos; pueden contener errores."
@@ -61,12 +61,14 @@ def _render_point(transcript: Transcript, point: Point) -> str:
     return f"{point.text} ({', '.join(links)})"
 
 
-def render_markdown(transcript: Transcript, summary: Summary) -> str:
+def render_markdown(transcript: Transcript, summary: Summary, labels: Labels | None = None) -> str:
     """Formato:
     # <título>
 
     - Vídeo: <url canónica>
     - Pista: <lang> · manual|automática
+    - Categoría: <categoría>        (solo si hay labels con categoría)
+    - Etiquetas: #a #b              (solo si hay etiquetas)
     (si auto: > Aviso: resumen basado en subtítulos automáticos; pueden contener errores.)
 
     ## Idea central
@@ -84,10 +86,12 @@ def render_markdown(transcript: Transcript, summary: Summary) -> str:
     title = " ".join(transcript.title.splitlines()).strip()
     origin_label = "manual" if transcript.origin == "manual" else "automática"
 
-    header = [
-        f"# {title}",
-        f"- Vídeo: {transcript.url}\n- Pista: {transcript.lang} · {origin_label}",
-    ]
+    meta_lines = [f"- Vídeo: {transcript.url}", f"- Pista: {transcript.lang} · {origin_label}"]
+    if labels is not None and labels.category:
+        meta_lines.append(f"- Categoría: {labels.category}")
+    if labels is not None and labels.tags:
+        meta_lines.append("- Etiquetas: " + " ".join(f"#{tag}" for tag in labels.tags))
+    header = [f"# {title}", "\n".join(meta_lines)]
     if transcript.origin == "auto":
         header.append(_AUTO_WARNING)
 

@@ -1,0 +1,9 @@
+{#- Chip de categoría + hasta 3 etiquetas para filas de listados. -#}
+{% macro row_labels(v) -%}
+{% if v.category or v.tags_shown %}
+<div class="chips chips-inline">
+  {% if v.category %}<a class="chip chip-cat" href="/categoria/{{ v.category_slug }}">{{ v.category }}</a>{% endif %}
+  {% for t in v.tags_shown %}<a class="chip chip-tag" href="/t/{{ t }}">#{{ t }}</a>{% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}

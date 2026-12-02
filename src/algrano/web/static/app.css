@@ -337,3 +337,22 @@ input[type=number].lib-limit { width: 160px; }
   .lib-counts { white-space: normal; }
   .lib-filter { max-width: 60%; }
 }
+
+/* ---- categorías y etiquetas ---- */
+.chip-cat { color: var(--text-primary); }
+.chip-tag { font-family: var(--font-mono); font-weight: 500; font-size: 11px; letter-spacing: 0.02em; }
+.chip .num { margin-left: var(--space-1); color: var(--text-muted); font-size: 11px; }
+.chip.active .num { color: inherit; }
+.chips-inline { margin: var(--space-1) 0 0; gap: var(--space-1); }
+.chips-inline .chip { padding: 2px 8px; font-size: 11px; }
+.chips-tags { margin-bottom: 0; }
+.label-panel { margin-top: var(--space-4); }
+.label-panel-head h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.label-panel .eyebrow { margin: var(--space-3) 0 var(--space-2); }
+.label-panel .chips { margin-bottom: var(--space-2); }
+.lib-habitual { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: 0 0 var(--space-4); }
+.labels-block { margin: 0 0 var(--space-4); }
+.labels-block .row { gap: var(--space-2); }
+.labels-toggle { padding: 4px 12px; }
+.labels-form { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); max-width: 480px; }
+.labels-form[hidden] { display: none; }

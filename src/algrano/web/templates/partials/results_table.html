@@ -1,0 +1,19 @@
+{% from "partials/label_chips.html" import row_labels %}
+<div class="table-wrap">
+<table class="lib-table">
+  <thead><tr><th>Vídeo</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr>
+      <td class="lib-title">
+        {% if r.has_page %}<a href="/c/{{ r.channel_slug }}/{{ r.slug }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
+        {{ row_labels(r) }}
+      </td>
+      <td><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
+      <td class="date">{{ r.date_label }}</td>
+      <td><span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

@@ -148,3 +148,18 @@ def test_overview_section_omitted_when_empty() -> None:
     summary = Summary(central_idea="Idea.", key_points=[Point(text="Clave", segment_ids=[1])])
     assert summary.overview == []
     assert "## Resumen" not in render_markdown(_transcript(), summary)
+
+
+def test_labels_header_lines() -> None:
+    from algrano.models import Labels
+
+    summary = Summary(central_idea="Idea.", key_points=[Point(text="Clave", segment_ids=[1])])
+    labels = Labels(category="Gastronomía", tags=["pasta", "salsa-de-tomate"])
+    md = render_markdown(_transcript(), summary, labels=labels)
+    assert (
+        f"- Vídeo: {URL}\n- Pista: es · manual\n- Categoría: Gastronomía\n"
+        "- Etiquetas: #pasta #salsa-de-tomate\n"
+    ) in md
+    plain = render_markdown(_transcript(), summary, labels=Labels(category=None, tags=[]))
+    assert "Categoría" not in plain and "Etiquetas" not in plain
+    assert plain == render_markdown(_transcript(), summary)

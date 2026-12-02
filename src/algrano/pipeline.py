@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from algrano.config import LabelSettings
 from algrano.harnesses import LLM
+from algrano.labels import label_video, read_labels
 from algrano.models import NoSubtitlesError, Summary, Transcript, VideoResult
 from algrano.render import render_markdown
 from algrano.storage import (
@@ -59,6 +61,8 @@ def process_video(
     llm: LLM,
     lang: str | None = None,
     refresh_summary: bool = False,
+    labels_settings: LabelSettings | None = None,
+    refresh_labels: bool = False,
     log: Log = lambda _m: None,
 ) -> VideoResult:
     ref = parse_video_url(url)
@@ -88,8 +92,17 @@ def process_video(
         summary = summarize(transcript, llm, log=log)
         write_json(summary_json_path(tdir), summary.to_dict())
 
+    # summary.json ya está en disco: la clasificación lo lee de allí. Un fallo al clasificar
+    # no tumba el vídeo; ProviderUnavailableError sí se propaga.
+    if labels_settings is not None and labels_settings.enabled:
+        labels = label_video(
+            store, labels_settings, channel_dir, slug, llm, refresh=refresh_labels, log=log
+        )
+    else:
+        labels = read_labels(store, channel_dir, slug)
+
     log("Escribiendo Markdown…")
-    markdown = render_markdown(transcript, summary)
+    markdown = render_markdown(transcript, summary, labels)
     write_atomic(track_markdown_path(tdir, slug), markdown)
     visible = store.visible_summary_path(channel_dir, slug)
     write_atomic(visible, markdown)
@@ -100,4 +113,6 @@ def process_video(
         central_idea=summary.central_idea,
         title=meta.title,
         upload_date=meta.upload_date,
+        category=labels.category if labels else None,
+        tags=list(labels.tags) if labels else [],
     )

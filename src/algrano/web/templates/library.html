@@ -13,34 +13,24 @@
 <div class="spread lib-section-head">
   <h2>Canales</h2>
   <form role="search" action="/" method="get" class="lib-filter">
-    <input type="search" name="q" value="{{ q }}" placeholder="Filtrar vídeos por título…"
+    {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
+    {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Filtrar por título, etiqueta…"
            aria-label="Buscar por título" autocomplete="off"
-           hx-get="/" hx-trigger="input changed delay:250ms, search"
+           hx-get="/" hx-include="closest form" hx-trigger="input changed delay:250ms, search"
            hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
   </form>
 </div>
 
+{% include "partials/label_panel.html" %}
+
 <div id="results">
-{% if q.strip() %}
-  <h3>Resultados</h3>
+{% if q.strip() or filtered %}
+  <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
   {% if results %}
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Vídeo</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead>
-    <tbody>
-    {% for r in results %}
-      <tr>
-        <td>{% if r.has_page %}<a href="/c/{{ r.channel_slug }}/{{ r.slug }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
-        <td><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
-        <td class="date">{{ r.date_label }}</td>
-        <td><span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  {% include "partials/results_table.html" %}
   {% else %}
-  <p class="muted">Sin resultados para «{{ q }}».</p>
+  <p class="muted">Sin resultados{% if q.strip() %} para «{{ q }}»{% endif %}.</p>
   {% endif %}
 {% endif %}
 </div>

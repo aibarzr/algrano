@@ -117,3 +117,31 @@ def test_paths_and_find_video(tmp_path):
     assert store.find_video("v1") == (ch, slug)
     assert store.find_video("nope") is None
     assert Store(tmp_path / "missing").find_video("v1") is None
+
+
+def test_summary_tracks_orders_by_mtime(tmp_path):
+    store = Store(tmp_path)
+    cdir = tmp_path / "c"
+    vdir = store.video_dir(cdir, "v")
+    for key, mtime in (("es-auto", 100), ("es-manual", 200), ("en-auto", 50)):
+        path = vdir / key / "summary.json"
+        write_json(path, {})
+        os.utime(path, (mtime, mtime))
+    (vdir / "sin-resumen").mkdir()
+    assert store.summary_tracks(cdir, "v") == [
+        ("es-manual", 200.0),
+        ("es-auto", 100.0),
+        ("en-auto", 50.0),
+    ]
+    assert store.summary_tracks(cdir, "otro") == []
+
+
+def test_label_paths_and_global_dir_not_a_channel(tmp_path):
+    assert storage.labels_path(tmp_path / "v").name == "labels.json"
+    path = storage.taxonomy_path(tmp_path)
+    assert path == tmp_path / ".algrano" / "taxonomy.json"
+    write_json(path, {"categories": []})
+    store = Store(tmp_path)
+    assert store.channels() == []
+    cdir = store.channel_dir("UC1", "Canal")
+    assert [d for d, _ in store.channels()] == [cdir]

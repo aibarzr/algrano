@@ -155,6 +155,48 @@ class Summary:
         )
 
 
+# --------------------------------------------------------------------------- etiquetas
+
+ChannelFit = Literal["habitual", "excepcion", "sin_referencia"]
+LabelSource = Literal["auto", "manual"]
+_CHANNEL_FITS = ("habitual", "excepcion", "sin_referencia")
+
+
+@dataclass
+class Labels:
+    """Categoría (una) y etiquetas de un vídeo. Se guarda por vídeo, no por pista."""
+
+    category: str | None
+    tags: list[str]
+    source: LabelSource = "auto"
+    channel_fit: ChannelFit = "sin_referencia"
+    reason: str | None = None
+    new_category: bool = False
+    classified_at: str | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Labels:
+        """Tolerante: ignora claves desconocidas y usa valores por defecto si faltan."""
+        category = data.get("category")
+        tags = data.get("tags")
+        source = data.get("source")
+        fit = data.get("channel_fit")
+        reason = data.get("reason")
+        classified_at = data.get("classified_at")
+        return cls(
+            category=category if isinstance(category, str) and category else None,
+            tags=[t for t in tags if isinstance(t, str)] if isinstance(tags, list) else [],
+            source="manual" if source == "manual" else "auto",
+            channel_fit=fit if fit in _CHANNEL_FITS else "sin_referencia",
+            reason=reason if isinstance(reason, str) else None,
+            new_category=data.get("new_category") is True,
+            classified_at=classified_at if isinstance(classified_at, str) else None,
+        )
+
+
 # --------------------------------------------------------------------------- resultados
 
 VideoStatus = Literal["pending", "summarized", "no_subtitles", "failed"]
@@ -169,6 +211,8 @@ class VideoResult:
     central_idea: str | None = None
     title: str | None = None  # título original del vídeo (no traducido)
     upload_date: str | None = None  # "YYYYMMDD" exacta de los metadatos del vídeo
+    category: str | None = None
+    tags: list[str] = field(default_factory=list)
 
 
 class ConfigError(AlgranoError):

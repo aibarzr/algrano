@@ -176,3 +176,31 @@ def test_post_error_rerenders_with_400_and_keeps_input(client, config_path, over
     assert 'class="callout callout-error"' in response.text
     assert 'value="mi-modelo"' in response.text
     assert not config_path.exists()
+
+
+LABELS = {
+    "enabled": True,
+    "max_tags": 6,
+    "categories": ["Ciencia", 'Economía "y" empresa'],
+    "aliases": {"ai": "ia", "c++": "cpp"},
+}
+
+
+def test_labels_roundtrip(config_path):
+    data = {"harness": "claude", "labels": LABELS}
+    assert tomllib.loads(dump_toml(data)) == data
+    save_config(config_path, data)
+    assert read_config(config_path) == data
+
+
+def test_save_preserves_existing_labels(config_path):
+    save_config(config_path, {"harness": "codex", "labels": LABELS})
+    save_config(config_path, {"harness": "claude"})
+    assert read_config(config_path) == {"harness": "claude", "labels": LABELS}
+
+
+def test_form_post_keeps_labels(client, config_path):
+    save_config(config_path, {"labels": LABELS})
+    response = client.post("/ajustes", data=_form(harness="claude"), follow_redirects=False)
+    assert response.status_code in (302, 303)
+    assert read_config(config_path) == {"harness": "claude", "labels": LABELS}

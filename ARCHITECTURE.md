@@ -48,23 +48,39 @@ Para vídeos que excedan el presupuesto de entrada, dividir por límites de segm
 
 Validar el resultado y rechazar las referencias a segmentos inexistentes. Generar los enlaces en Python usando la URL canónica y los segundos de inicio del segmento. Comprobar la correspondencia entre afirmación y fragmento durante las pruebas de calidad.
 
+### 3b. Clasificar
+
+Tras validar el resumen, una llamada aparte al harness activo asigna al vídeo una categoría y de 3 a 8 etiquetas. Clasifica a partir de `summary.json`, no de la transcripción, con el mismo esquema JSON estricto y los mismos adaptadores; los datos viajan al mismo proveedor que el resumen. El prompt incluye la idea central, el overview y los puntos clave, delimitados como datos; las categorías existentes numeradas; la categoría habitual del canal como pista, con su proporción; y el vocabulario de etiquetas de la biblioteca. Pide encajar el vídeo en una categoría existente y solo proponer una nueva si ninguna sirve y tiene la amplitud de las existentes. Indica también si el vídeo encaja con el canal (`habitual`, `excepcion` o `sin_referencia`).
+
+La categoría habitual sale de los últimos 10 vídeos clasificados del canal, salvo que `canal.json` fije `category`. Como cada vídeo se analiza igual, una temática nueva aparece como excepción, y si de los últimos 5 vídeos al menos 3 son excepciones con la misma categoría se marca un posible cambio de temática.
+
+Python valida la respuesta: reasigna a una categoría existente las nuevas equivalentes (mismo slug, contención o similitud ≥ 0,85), normaliza las etiquetas con slugify, aplica los alias de configuración, elimina duplicados y recorta a `max_tags`. Una respuesta inválida se rechaza. Un `ProviderError` se registra y el vídeo se conserva sin clasificar; `ProviderUnavailableError` detiene el lote, como en el resumen.
+
+Las ediciones manuales (`source = manual`) no se sobrescriben salvo con `--force`. `--refresh-labels` vuelve a clasificar sin regenerar el resumen, y `--no-labels` o `[labels] enabled = false` omiten el paso.
+
 ### 4. Guardar el resultado
 
 Guardar los resúmenes directamente en una carpeta con el nombre del canal convertido en slug. El nombre de cada Markdown se obtiene del título del vídeo. Por ejemplo, «Mi Canal» y «Vídeo guay de IA» producen `output/mi-canal/video-guay-de-ia.md`.
 
 ```text
 output/
+  .algrano/
+    taxonomy.json
   mi-canal/
     video-guay-de-ia.md
     .algrano/
       canal.json
+      catalog.json
       video-guay-de-ia/
         video.json
+        labels.json
         es-manual/
           subtitles.json3
           transcript.json
           video-guay-de-ia.md
 ```
+
+`taxonomy.json` lista las categorías de la biblioteca. `labels.json` guarda la categoría, las etiquetas, el encaje con el canal y el motivo de cada vídeo; cada entrada de `catalog.json` copia la categoría y las etiquetas. La cabecera del Markdown añade las líneas «Categoría» y «Etiquetas», y `_indice.md` incluye una columna de categoría y los avisos de cambio de temática.
 
 Convertir los nombres a minúsculas, quitar las tildes y unir las palabras con guiones. Guardar los IDs de YouTube y los slugs asignados en los metadatos locales para reutilizar las rutas al cambiar un título o el nombre del canal. Si dos canales o dos vídeos del mismo canal generan el mismo slug, asignar al segundo un sufijo numérico estable, como `video-guay-de-ia-2.md`. Si el nombre no genera un slug válido, usar `canal` o `video` con la misma regla de colisiones.
 
@@ -72,7 +88,7 @@ Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, id
 
 ## Organización del código
 
-El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. El subcomando `ui` lanza la interfaz web de `src/algrano/web/`, que reutiliza el mismo pipeline. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Las llamadas al modelo se concentran en `src/algrano/harnesses/`: un módulo por CLI y una base común para la ejecución. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Cada CLI de agente (Codex, Claude Code y Antigravity) se instala y autentica por separado. Su uso con una cuenta depende del plan y sus límites.
+El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. El subcomando `ui` lanza la interfaz web de `src/algrano/web/`, que reutiliza el mismo pipeline. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Las llamadas al modelo se concentran en `src/algrano/harnesses/`: un módulo por CLI y una base común para la ejecución. `src/algrano/labels.py` reúne la taxonomía, el perfil de cada canal, el prompt y la validación de la clasificación; usa esos mismos harnesses. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Cada CLI de agente (Codex, Claude Code y Antigravity) se instala y autentica por separado. Su uso con una cuenta depende del plan y sus límites.
 
 ## Secuencia de implementación
 
@@ -123,6 +139,7 @@ Decisiones principales:
 - **Un único trabajador**: un hilo consume una cola FIFO. Los harnesses y la escritura del catálogo no admiten concurrencia. Cada trabajo llama a `process_video` o `process_channel` con los mismos parámetros que la CLI, y la resolución de ajustes (`cli.resolve_settings`) es la misma.
 - **Log en vivo**: el `log` del pipeline escribe en el buffer del trabajo. `GET /trabajos/{id}/stream` emite un evento SSE `log` por línea, escapada, y un evento `done` con el estado final.
 - **Cancelación**: el trabajo marca una bandera y el siguiente `log` lanza `KeyboardInterrupt`. `process_channel` ya captura esa excepción, guarda el catálogo y el índice, y la relanza. La cancelación surte efecto entre etapas; la llamada al harness en curso no se interrumpe.
+- **Categorías y etiquetas**: la biblioteca filtra por `?categoria=` y `?tag=`, con vistas en `/categoria/{slug}` y `/t/{tag}`, y la búsqueda también encuentra etiquetas. La edición de la clasificación es un formulario htmx, `POST /c/{canal}/{video}/etiquetas`, que guarda con `source = manual` y pasa por el mismo middleware CSRF. La página del canal muestra la categoría habitual y el aviso de cambio de temática.
 - **Historial en memoria**: los resultados quedan en disco, pero la lista de trabajos se pierde al reiniciar.
 - **Seguridad**: solo escucha en `127.0.0.1`. En los métodos que no son GET, HEAD u OPTIONS, el middleware exige que `Host` sea localhost y que `Origin`, si existe, también lo sea. Así se evitan las peticiones entre sitios (CSRF) y el DNS rebinding. Los datos externos (subtítulos, resúmenes) se muestran con autoescape de Jinja2.
 - **Configuración**: `config_io.save_config` serializa el TOML con un escritor mínimo (sin comentarios) y lo valida con `load_settings` sobre un temporal. Solo si es válido, copia el original a `algrano.toml.bak` y lo reemplaza con `write_atomic`.

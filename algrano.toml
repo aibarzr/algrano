@@ -22,3 +22,11 @@ reasoning_effort = "medium"   # low | medium | high | xhigh | max
 model = "gemini-4-hydrogen-low"
 # reasoning_effort = "medium" # low | medium | high | xhigh | max; algunos modelos no lo admiten
 # bin = "agy"
+
+# Categoría y etiquetas de cada vídeo, tras el resumen. Activado por defecto.
+# [labels]
+# enabled = true
+# max_tags = 8                              # máximo de etiquetas por vídeo (hasta 20)
+# categories = ["Tecnología", "Ciencia"]   # categorías semilla, opcionales
+# [labels.aliases]
+# ai = "ia"                                 # etiqueta alternativa -> etiqueta canónica

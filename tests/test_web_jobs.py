@@ -232,3 +232,24 @@ def test_active_jobs_fragment(tmp_path):
     release.set()
     wait(app.state.jobs, job.id)
     assert client.get("/trabajos/activos").text == ""
+
+
+def test_jobs_pass_label_settings(tmp_path):
+    seen: dict = {}
+
+    def fake_video(url, **kw):
+        seen.update(kw)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path=str(tmp_path / "x.md"))
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    response = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}&lang=&harness=codex&limit=",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    job_id = response.headers["location"].rsplit("/", 1)[1]
+    assert wait(app.state.jobs, job_id).status == "done"
+    assert seen["labels_settings"] is not None
+    assert seen["labels_settings"].enabled is True
