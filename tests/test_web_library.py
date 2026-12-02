@@ -624,3 +624,18 @@ def test_search_status_counts_results(client):
     html = client.get("/", params={"q": "Video"}).text
     status = html.split('id="search-status"', 1)[1].split("</span>", 1)[0]
     assert "resultado" in status
+
+
+def test_command_bar_uses_inline_errors_not_native_bubbles(client):
+    html = client.get("/").text
+    form = html.split('<form class="command-form"', 1)[1].split(">", 1)[0]
+    assert "novalidate" in form
+    assert "replaceChildren" in html  # escribir limpia el error anterior
+
+
+def test_empty_url_submit_returns_styled_error(client):
+    response = client.post(
+        "/trabajos", data={"url": ""}, headers={"HX-Request": "true", "Host": "localhost"}
+    )
+    assert response.status_code == 400
+    assert "callout-error" in response.text and "Introduce la URL" in response.text

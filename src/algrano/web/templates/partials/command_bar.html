@@ -2,7 +2,7 @@
     Include with {% include "partials/command_bar.html" %}. -#}
 {% from "partials/icons.html" import icon %}
 {% set values = form if form is defined and form else (values if values is defined and values else {}) %}
-<form class="command-form" method="post" action="/trabajos"
+<form class="command-form" method="post" action="/trabajos" novalidate
       hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
       hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }">
   <label for="url" class="command-label">URL del vídeo o canal de YouTube</label>
@@ -11,7 +11,8 @@
     <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required{% if url_autofocus is defined and url_autofocus %} autofocus{% endif %} autocomplete="off"
            placeholder="Pega una URL de vídeo o canal de YouTube"
            hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
-           hx-include="#limit" hx-target="#detect" hx-swap="innerHTML">
+           hx-include="#limit" hx-target="#detect" hx-swap="innerHTML"
+           hx-on:input="document.getElementById('command-error').replaceChildren()">
     <span id="detect" class="detect"></span>
     <button type="submit" class="btn btn-primary btn-submit" aria-label="Resumir vídeo o canal"><span class="btn-label">Resumir</span> {{ icon("arrow-right", 16) }}</button>
   </div>

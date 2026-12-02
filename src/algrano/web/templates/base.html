@@ -121,6 +121,12 @@
         if (st) st.textContent = 'Enviando…';
       }, 0);
     });
+    // Los menús desplegables (details.more-menu) se cierran al pulsar fuera.
+    document.addEventListener('click', function (e) {
+      document.querySelectorAll('details.more-menu[open]').forEach(function (d) {
+        if (!d.contains(e.target)) d.open = false;
+      });
+    });
     window.addEventListener('pageshow', function (e) {
       if (!e.persisted) return;
       document.querySelectorAll('.is-pending').forEach(function (b) {

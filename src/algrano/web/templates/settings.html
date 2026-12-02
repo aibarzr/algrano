@@ -12,7 +12,8 @@
   <h1>Ajustes</h1>
 </header>
 
-{% if ok %}<div class="callout callout-ok" role="status">Configuración guardada en {{ path }}. Copia anterior en {{ path }}.bak.</div>{% endif %}
+{% set fname = path.replace("\\", "/").rsplit("/", 1)[-1] %}
+{% if ok %}<div class="callout callout-ok" role="status">Configuración guardada en <code title="{{ path }}">{{ fname }}</code>. Copia anterior en <code title="{{ path }}.bak">{{ fname }}.bak</code>.</div>{% endif %}
 {% for msg in errors %}<div class="callout callout-error" role="alert">{{ msg }}</div>{% endfor %}
 {% if settings %}{% for w in settings.warnings %}<div class="callout callout-warn">{{ w }}</div>{% endfor %}{% endif %}
 
@@ -91,7 +92,7 @@
   {% endfor %}
 
   <div class="save-bar spread">
-    <span class="mono muted">{{ path }}</span>
+    <span class="mono muted" title="{{ path }}">{{ fname }}</span>
     <button class="btn btn-primary" type="submit">Guardar</button>
   </div>
 </form>
