@@ -10,7 +10,16 @@ The review combines three things:
 
 Motion items follow Emil Kowalski's design-engineering guidance.
 
-**Status (2026-12-02): all items done**, merged through PRs #9–#17. Verified by rerunning the taste-skill checker on the merged home and video pages, at 1440, 390 and 320px wide. Every check tied to a checklist item passes: `text-contrast`, `tap-size`, `off-viewport`, `off-grid`, `button-styles`, `focus-visible`, `field-label`, `skip-link`, `form-fields`, `orphan`, `body-size`, `progress-bar` and `nav-family`.
+**Status (2026-12-02): all items done**, merged through PRs #9–#18. Verified by rerunning the taste-skill checker on the merged home and video pages, at 1440, 390 and 320px wide. Every check tied to a checklist item passes: `text-contrast`, `tap-size`, `off-viewport`, `off-grid`, `button-styles`, `focus-visible`, `field-label`, `skip-link`, `form-fields`, `orphan`, `body-size`, `progress-bar` and `nav-family`.
+
+Interactive fixes were also checked in a real browser, against a disposable copy of one channel and a copy of the config:
+- Tabs: ArrowRight/Home and `#transcripcion` work.
+- Transcript: search (9 matches, Escape restores all) and "Ver en la síntesis" (switches tab, highlights and scrolls to the cited point) work.
+- Mini player: 200ms enter and 150ms exit, removed after the exit.
+- Dialogs: scale from .96 over 200ms, 150ms exit.
+- Pending states: plain forms disable the button and show the spinner; the htmx command bar disables during the request and shows the error inline.
+- Touch targets: under iPhone 12 touch emulation every target measured 44px or more (timestamp chips 47, label chips 44–46, Opciones avanzadas 50, tabs, menu and theme toggle 45, inputs 44).
+- Library-wide AI classification now lives in Ajustes and is no longer on the home page.
 
 Two warnings remain on purpose:
 - `cut-text` on the home page is the intended 2-line clamp of recent-summary descriptions.
