@@ -246,7 +246,9 @@ td.num, td.date, th.num { font-family: var(--font-mono); white-space: nowrap; }
 .footer { padding: var(--space-6); text-align: center; border-top: 1px solid var(--border-default); }
 
 /* ---- mini player ---- */
-.mini-player { position: fixed; right: var(--space-4); bottom: var(--space-4); width: 360px; z-index: 30; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.mini-player { position: fixed; right: var(--space-4); bottom: var(--space-4); width: 360px; z-index: 30; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; opacity: 1; transform: none; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+@starting-style { .mini-player { opacity: 0; transform: translateY(8px); } }
+.mini-player.closing { opacity: 0; transform: translateY(8px); pointer-events: none; transition-duration: 150ms; }
 .mini-head { display: flex; align-items: center; gap: var(--space-1); min-height: 36px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--border-default); font: 500 12px/1.4 var(--font-body); color: var(--text-secondary); }
 .mini-head .btn-icon { width: 28px; height: 28px; padding: 0; flex: none; }
 .mini-head .icon { width: 16px; height: 16px; }
@@ -273,7 +275,12 @@ td.num, td.date, th.num { font-family: var(--font-mono); white-space: nowrap; }
 
 /* ---- dialog ---- */
 dialog { padding: 24px; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: var(--radius-lg); max-width: 560px; width: calc(100% - 32px); }
-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog { opacity: 0; transform: scale(.96); transform-origin: center; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete; }
+dialog[open] { opacity: 1; transform: none; transition-duration: 200ms; }
+@starting-style { dialog[open] { opacity: 0; transform: scale(.96); } }
+dialog::backdrop { background: rgba(0, 0, 0, 0); transition: background-color 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete; }
+dialog[open]::backdrop { background: rgba(0, 0, 0, 0.6); transition-duration: 200ms; }
+@starting-style { dialog[open]::backdrop { background: rgba(0, 0, 0, 0); } }
 
 /* ---- reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
