@@ -31,29 +31,38 @@ def find_video_info(store: Store, url: str) -> dict[str, Any] | None:
     }
 
 
-def find_channel_info(store: Store, url: str) -> dict[str, Any] | None:
-    """Canal ya en la biblioteca: {name, slug, href, pending, total} o None."""
+def _match_channel(store: Store, url: str):
     try:
         ref = parse_channel_url(url)
     except AlgranoError:
         return None
+    wanted = ref.url.rstrip("/").lower()
     for directory, meta in store.channels():
         catalog = read_json(catalog_path(directory))
         catalog = catalog if isinstance(catalog, dict) else {}
         known = {str(catalog.get("channel_url") or "").rstrip("/").lower()}
         if meta.get("channel_id"):
             known.add(f"https://www.youtube.com/channel/{meta['channel_id']}".lower())
-        if ref.url.rstrip("/").lower() in known:
-            data = library.channel_videos(store, directory.name) or {}
-            counts = data.get("counts", {})
-            return {
-                "name": meta.get("name") or directory.name,
-                "slug": directory.name,
-                "href": f"/c/{directory.name}",
-                "pending": counts.get("pending", 0),
-                "total": data.get("total", 0),
-            }
+        if wanted in known:
+            return directory, meta
     return None
+
+
+def find_channel_info(store: Store, url: str) -> dict[str, Any] | None:
+    """Canal ya en la biblioteca: {name, slug, href, pending, total} o None."""
+    found = _match_channel(store, url)
+    if found is None:
+        return None
+    directory, meta = found
+    data = library.channel_videos(store, directory.name) or {}
+    counts = data.get("counts", {})
+    return {
+        "name": meta.get("name") or directory.name,
+        "slug": directory.name,
+        "href": f"/c/{directory.name}",
+        "pending": counts.get("pending", 0),
+        "total": data.get("total", 0),
+    }
 
 
 def video_title(store: Store, url: str) -> str | None:
@@ -62,5 +71,5 @@ def video_title(store: Store, url: str) -> str | None:
 
 
 def channel_name(store: Store, url: str) -> str | None:
-    info = find_channel_info(store, url)
-    return info["name"] if info else None
+    found = _match_channel(store, url)
+    return (found[1].get("name") or found[0].name) if found else None

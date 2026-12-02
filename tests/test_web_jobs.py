@@ -261,6 +261,42 @@ def test_channel_progress_tracked_and_streamed(tmp_path):
     assert "5/5" in body.split("event: done")[1]
 
 
+def test_relative_time():
+    from datetime import datetime, timedelta, timezone
+
+    from algrano.web.timefmt import relative_time
+
+    now = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
+    assert relative_time(now - timedelta(seconds=10), now) == "ahora"
+    assert relative_time(now - timedelta(minutes=3), now) == "hace 3 min"
+    assert relative_time(now - timedelta(hours=2, minutes=5), now) == "hace 2 h"
+    assert relative_time(now - timedelta(days=2), now) == "08/05 12:00"
+    assert relative_time(None) == "—"
+
+
+def test_jobs_list_shows_titles_and_relative_time(tmp_path):
+    _seed_library(tmp_path)
+
+    def fake_video(url, **kw):
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(
+        tmp_path, process_video=fake_video, process_channel=lambda url, **kw: ChannelRunResult()
+    )
+    v = app.state.jobs.submit({"url": VIDEO})
+    c = app.state.jobs.submit({"url": CHANNEL})
+    wait(app.state.jobs, v.id)
+    wait(app.state.jobs, c.id)
+    page = client_for(app).get("/trabajos").text
+    assert ">Me at the zoo</td>" in page
+    assert ">Mi Canal</td>" in page
+    assert f'title="{VIDEO}"' in page
+    assert "ahora</time>" in page
+    unknown = app.state.jobs.submit({"url": "https://www.youtube.com/@otro"})
+    wait(app.state.jobs, unknown.id)
+    assert ">https://www.youtube.com/@otro</td>" in client_for(app).get("/trabajos/tabla").text
+
+
 def test_job_not_found(tmp_path):
     client = client_for(make_app(tmp_path))
     assert client.get("/trabajos/nada").status_code == 404
