@@ -65,3 +65,24 @@ def test_labels_post_foreign_origin_rejected(tmp_path):
         headers={"Origin": "http://evil.example", "Host": "localhost:8765"},
     )
     assert response.status_code == 403
+
+
+def test_missing_channel_renders_html_404(tmp_path):
+    response = _client(tmp_path).get("/c/no-existe")
+    assert response.status_code == 404
+    assert "text/html" in response.headers["content-type"]
+    assert "Canal no encontrado" in response.text
+    assert "Volver a la biblioteca" in response.text
+
+
+def test_detect_echoes_limit(tmp_path):
+    r = _client(tmp_path).get(
+        "/nuevo/detectar", params={"url": "https://www.youtube.com/@canal", "limit": "7"}
+    )
+    assert 'value="7"' in r.text
+
+
+def test_jobs_empty_state_copy(tmp_path):
+    r = _client(tmp_path).get("/trabajos")
+    assert "No hay trabajos en esta sesión." in r.text
+    assert "Ir a la biblioteca" in r.text

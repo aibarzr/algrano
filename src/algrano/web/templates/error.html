@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ message }}{% endblock %}
+{% block content %}
+<p class="eyebrow">ERROR 404</p>
+<h1>{{ message }}</h1>
+<p class="muted">No encontramos lo que buscas. Puede que se haya movido o que aún no exista en tu biblioteca.</p>
+<p><a class="btn btn-primary" href="/">Volver a la biblioteca</a></p>
+{% endblock %}

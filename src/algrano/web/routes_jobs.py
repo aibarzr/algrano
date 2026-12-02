@@ -107,7 +107,7 @@ def new_job(request: Request) -> HTMLResponse:
 
 
 @router.get("/nuevo/detectar", response_class=HTMLResponse)
-def detect(request: Request, url: str = "") -> HTMLResponse:
+def detect(request: Request, url: str = "", limit: str = "") -> HTMLResponse:
     kind, error = None, None
     if url.strip():
         try:
@@ -115,7 +115,7 @@ def detect(request: Request, url: str = "") -> HTMLResponse:
         except AlgranoError as e:
             error = str(e)
     return _render(
-        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip())
+        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip()), limit=limit.strip()
     )
 
 
@@ -179,7 +179,10 @@ def active_jobs(request: Request) -> HTMLResponse:
     if not n:
         return HTMLResponse("")
     label = f"{n} trabajo{'s' if n != 1 else ''} en curso"
-    return HTMLResponse(f'<span class="activity-dot" title="{label}"></span>{n}')
+    return HTMLResponse(
+        f'<span class="activity-dot" aria-hidden="true"></span>'
+        f'<span aria-hidden="true">{n}</span><span class="sr-only">{label}</span>'
+    )
 
 
 def _get_or_404(request: Request, job_id: str) -> Job | None:
