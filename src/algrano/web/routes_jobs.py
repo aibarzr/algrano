@@ -179,7 +179,10 @@ def active_jobs(request: Request) -> HTMLResponse:
     if not n:
         return HTMLResponse("")
     label = f"{n} trabajo{'s' if n != 1 else ''} en curso"
-    return HTMLResponse(f'<span class="activity-dot" title="{label}"></span>{n}')
+    return HTMLResponse(
+        f'<span class="activity-dot" aria-hidden="true"></span>'
+        f'<span aria-hidden="true">{n}</span><span class="sr-only">{label}</span>'
+    )
 
 
 def _get_or_404(request: Request, job_id: str) -> Job | None:

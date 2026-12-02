@@ -227,7 +227,7 @@ def test_active_jobs_fragment(tmp_path):
     assert client.get("/trabajos/activos").text == ""
     job = app.state.jobs.submit({"url": VIDEO})
     text = client.get("/trabajos/activos").text
-    assert "activity-dot" in text and ">1<" not in text and text.endswith("1")
+    assert "activity-dot" in text and "sr-only" in text and ">1</span>" in text
     assert "1 trabajo en curso" in text
     release.set()
     wait(app.state.jobs, job.id)
