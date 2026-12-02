@@ -101,16 +101,45 @@
     });
   }
 
-  var tabs = document.querySelectorAll(".tabs [role=tab]");
-  tabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      tabs.forEach(function (other) {
-        var on = other === tab;
-        other.setAttribute("aria-selected", on ? "true" : "false");
-        document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tabs [role=tab]"));
+  function selectTab(tab, focus, updateHash) {
+    tabs.forEach(function (other) {
+      var on = other === tab;
+      other.setAttribute("aria-selected", on ? "true" : "false");
+      other.tabIndex = on ? 0 : -1;
+      document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) tab.focus();
+    if (updateHash && history.replaceState) {
+      var hash = tab === tabs[0] ? "" : "#" + tab.id.replace(/^tab-/, "");
+      history.replaceState(null, "", location.pathname + location.search + hash);
+    }
+  }
+  function tabFromHash() {
+    var name = location.hash.replace(/^#/, "");
+    return name ? document.getElementById("tab-" + name) : null;
+  }
+  if (tabs.length) {
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener("click", function () { selectTab(tab, false, true); });
+      tab.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+        else if (event.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (event.key === "Home") next = tabs[0];
+        else if (event.key === "End") next = tabs[tabs.length - 1];
+        if (!next) return;
+        event.preventDefault();
+        selectTab(next, true, true);
       });
     });
-  });
+    var initial = tabFromHash();
+    selectTab(tabs.indexOf(initial) >= 0 ? initial : tabs[0], false, false);
+    window.addEventListener("hashchange", function () {
+      var t = tabFromHash();
+      if (t && tabs.indexOf(t) >= 0) selectTab(t, false, false);
+    });
+  }
 
   var dialog = document.getElementById("regen-dialog");
   var openBtn = document.getElementById("regen-open");
