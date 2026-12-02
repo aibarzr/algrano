@@ -1,6 +1,37 @@
-# AlGrano
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-dark.svg">
+    <img src="assets/brand/lockup-light.svg" alt="algrano. — Síntesis multimodal · vídeo, audio, texto" width="520">
+  </picture>
+</p>
 
-AlGrano convierte una URL de YouTube en un resumen en español, con un resumen desarrollado y enlaces a los momentos clave del vídeo. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
+<p align="center">
+  <strong>Convierte un vídeo de YouTube en un resumen en español, con enlaces a sus momentos clave.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.12-10B981?style=flat-square&labelColor=09090B&logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/uv-managed-10B981?style=flat-square&labelColor=09090B&logo=uv&logoColor=white" alt="uv">
+  <img src="https://img.shields.io/badge/harness-codex%20%C2%B7%20claude%20%C2%B7%20antigravity-10B981?style=flat-square&labelColor=09090B" alt="Harness: Codex, Claude Code, Antigravity">
+  <img src="https://img.shields.io/badge/interfaz-web%20local-10B981?style=flat-square&labelColor=09090B" alt="Interfaz web local">
+</p>
+
+<p align="center">
+  <a href="#requisitos">Requisitos</a> ·
+  <a href="#uso">Uso</a> ·
+  <a href="#configuración">Configuración</a> ·
+  <a href="#interfaz-web">Interfaz web</a> ·
+  <a href="ARCHITECTURE.md">Arquitectura</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/library-dark.png">
+    <img src="assets/screenshots/library-light.png" alt="Biblioteca de la interfaz web de algrano" width="860">
+  </picture>
+</p>
+
+Pega una URL de vídeo o de canal y AlGrano descarga los subtítulos, genera una síntesis breve y un resumen desarrollado con tu CLI de IA, y clasifica el vídeo por categoría y etiquetas. Todo se guarda en Markdown en `output/` y se puede explorar desde la terminal o desde una interfaz web local. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Requisitos
 
@@ -141,6 +172,10 @@ Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el
 - **Vídeo**: resumen a ancho de lectura. Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen. La categoría y las etiquetas aparecen como chips editables, y «Reclasificar con IA» las genera de nuevo (si se editaron a mano, pide confirmación antes de sustituirlas).
 - **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal. La reclasificación se lanza como un trabajo más, con sus contadores al terminar. La barra de comandos ofrece idioma, regenerar el resumen, volver a clasificar, límite (solo para canales) y harness, modelo y razonamiento en «Opciones».
 - **Ajustes**: editor de `algrano.toml`. Junto a cada campo aparecen el valor efectivo y su origen (TOML, `.env` o entorno).
+
+<p align="center">
+  <img src="assets/screenshots/video-dark.png" alt="Página de un resumen con categoría, etiquetas y marcas de tiempo" width="860">
+</p>
 
 El conmutador de la cabecera alterna entre tema oscuro y claro; por defecto sigue el del sistema y la elección se guarda en el navegador. Las fuentes (Plus Jakarta Sans, Inter y JetBrains Mono) y los iconos se sirven desde el propio proyecto.
 
