@@ -388,3 +388,14 @@ input[type=number].lib-limit { width: 160px; }
 #panel-resumen p, #panel-resumen li { text-wrap: pretty; }
 #panel-resumen .takeaways li::before { top: 11px; }
 .ts-group { white-space: nowrap; display: inline-flex; gap: var(--space-1); vertical-align: baseline; }
+
+/* ---- página de vídeo: el mini reproductor no tapa la lectura ---- */
+@media (min-width: 640px) and (max-width: 1599px) {
+  body.has-mini-player main { width: auto; margin-left: auto; margin-right: calc(320px + var(--space-8)); }
+  body.has-mini-player .mini-player { width: 320px; }
+  body.has-mini-player .mini-player iframe, body.has-mini-player .mini-player .mini-frame { height: 180px; }
+}
+@media (max-width: 639px) {
+  /* cabecera 37px + vídeo 56vw */
+  body.has-mini-player main { padding-bottom: calc(37px + 56vw + var(--space-6)); }
+}
