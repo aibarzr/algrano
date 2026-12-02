@@ -1,0 +1,8 @@
+{#- Paginador compacto. pager: {page, pages, first, last, total, prev_url, next_url}. -#}
+{% if pager.pages > 1 %}
+<nav class="pager" aria-label="Paginación">
+  {% if pager.prev_url %}<a class="btn btn-sm" href="{{ pager.prev_url }}" rel="prev">Anterior</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Anterior</span>{% endif %}
+  <span class="num">Página {{ pager.page }} de {{ pager.pages }} · {{ pager.first }}–{{ pager.last }} de {{ pager.total }}</span>
+  {% if pager.next_url %}<a class="btn btn-sm" href="{{ pager.next_url }}" rel="next">Siguiente</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Siguiente</span>{% endif %}
+</nav>
+{% endif %}

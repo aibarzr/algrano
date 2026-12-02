@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -40,6 +40,53 @@ def _label_settings(request: Request) -> LabelSettings:
         return LabelSettings()
 
 
+def _orden(raw: str) -> str:
+    return raw if raw in library.ORDERS else ""
+
+
+def _page_number(raw: str) -> int:
+    try:
+        return int(raw)
+    except ValueError:
+        return 1
+
+
+def _url_with(request: Request, anchor: str = "", **changes: str) -> str:
+    """URL de la petición actual cambiando parámetros (vacío = quitar); conserva el resto."""
+    params = [(k, v) for k, v in request.query_params.multi_items() if k not in changes]
+    params += [(k, v) for k, v in changes.items() if v]
+    return request.url.path + (f"?{urlencode(params)}" if params else "") + anchor
+
+
+def _sort_ctx(request: Request, orden: str, anchor: str = "") -> dict:
+    """Enlaces de cabecera para ordenar por fecha o título (conservan filtros y quitan pagina)."""
+    newest = orden in ("", "fecha")
+    return {
+        "orden": orden,
+        "fecha_url": _url_with(request, anchor, orden="-fecha" if newest else "fecha", pagina=""),
+        "titulo_url": _url_with(request, anchor, orden="titulo", pagina=""),
+    }
+
+
+def _paged(request: Request, rows: list[dict], pagina: str, anchor: str = "") -> tuple[list[dict], dict]:
+    """Página de `rows` y datos del paginador (enlaces conservan el resto de parámetros)."""
+    total = len(rows)
+    shown, page, pages = library.paginate(rows, _page_number(pagina))
+    first = (page - 1) * library.PAGE_SIZE + 1 if total else 0
+    pager = {
+        "page": page,
+        "pages": pages,
+        "first": first,
+        "last": first + len(shown) - 1 if total else 0,
+        "total": total,
+        "prev_url": _url_with(request, anchor, pagina=str(page - 1) if page > 2 else "")
+        if page > 1
+        else None,
+        "next_url": _url_with(request, anchor, pagina=str(page + 1)) if page < pages else None,
+    }
+    return shown, pager
+
+
 def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
     return {
         "categories": library.list_categories(store),
@@ -51,17 +98,28 @@ def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
 
 
 @router.get("/")
-def library_home(request: Request, q: str = "", categoria: str = "", tag: str = ""):
+def library_home(
+    request: Request,
+    q: str = "",
+    categoria: str = "",
+    tag: str = "",
+    orden: str = "",
+    pagina: str = "1",
+):
     store = _store(request)
+    orden = _orden(orden)
     filtered = bool(categoria.strip() or tag.strip())
     if filtered:
         results = library.videos_by(store, categoria, tag)
         if q.strip():
-            needle = library._norm(q.strip())
-            results = [r for r in results if needle in library._norm(r["title"])]
+            results = [r for r in results if library.matches(r, q)]
     else:
-        results = library.search(store, q) if q.strip() else []
+        results = library.search(store, q, limit=10**6) if q.strip() else []
+    results, pager = _paged(request, library.sort_rows(results, orden), pagina, "#explorar")
     ctx = {
+        "pager": pager,
+        "orden": orden,
+        "sort": _sort_ctx(request, orden, "#explorar"),
         "channels": library.list_channels(store),
         "recent": library.recent_summaries(store, 8),
         "q": q,
@@ -88,16 +146,26 @@ def tag_page(request: Request, tag: str):
 
 def _filter_page(request: Request, categoria: str, tag: str, heading: str):
     store = _store(request)
+    orden = _orden(request.query_params.get("orden", ""))
+    results, pager = _paged(
+        request,
+        library.sort_rows(library.videos_by(store, categoria, tag), orden),
+        request.query_params.get("pagina", "1"),
+    )
     ctx = {
         "heading": heading,
-        "results": library.videos_by(store, categoria, tag),
+        "sort": _sort_ctx(request, orden),
+        "pager": pager,
+        "results": results,
         **_filters_ctx(store, categoria, tag),
     }
     return _render(request, "filter.html", ctx)
 
 
 @router.get("/c/{canal}")
-def channel_page(request: Request, canal: str, estado: str = ""):
+def channel_page(
+    request: Request, canal: str, estado: str = "", orden: str = "", pagina: str = "1"
+):
     store = _store(request)
     data = library.channel_videos(store, canal)
     if data is None:
@@ -107,12 +175,17 @@ def channel_page(request: Request, canal: str, estado: str = ""):
         videos = [v for v in videos if v["status"] == estado]
     else:
         estado = ""
+    orden = _orden(orden)
+    videos = library.sort_rows(videos, orden, summarized_first=True)
+    videos, pager = _paged(request, videos, pagina)
     profile = library.channel_profile(store, canal)
     return _render(
         request,
         "channel.html",
         {
             "channel": data,
+            "sort": _sort_ctx(request, orden),
+            "pager": pager,
             "videos": videos,
             "estado": estado,
             "profile": profile,

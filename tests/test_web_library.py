@@ -133,7 +133,7 @@ def test_home_has_command_bar(client):
     html = client.get("/").text
     assert 'action="/trabajos"' in html and 'name="url"' in html
     assert "Condensa un vídeo o un canal" in html
-    assert "RESUMIDOS" in html and 'class="progress' in html
+    assert "RESUMIDOS" in html and "4 / 7" in html and 'class="progress' not in html
 
 
 def test_search(client):
@@ -142,8 +142,15 @@ def test_search(client):
     assert "Sin resultados" in client.get("/?q=zzzz").text
 
 
+def test_channel_summarized_first(client):
+    table = client.get("/c/demo").text.split("<table")[1]
+    names = ("Video Dos", "Video Uno", "Video Legacy", "Suelto", "Fallido", "Sin subs", "Pendiente")
+    order = [table.index(n) for n in names]
+    assert order == sorted(order)
+
+
 def test_channel_sorted_unknown_last(client):
-    html = client.get("/c/demo").text
+    html = client.get("/c/demo?orden=fecha").text
     table = html.split("<table")[1]
     order = [table.index(t) for t in ("Video Dos", "Fallido", "Sin subs", "Video Uno", "Pendiente")]
     assert order == sorted(order)
@@ -429,6 +436,92 @@ def test_relabel_buttons_on_pages(labeled):
     assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home
 
 
+def _big_channel(tmp_path, n=120):
+    root = tmp_path / "output"
+    store = Store(root)
+    cdir = store.channel_dir("UC9", "Big")
+    videos = {}
+    for i in range(n):
+        videos[f"v{i:010d}"] = {
+            "title": f"Titulo {i:03d}",
+            "upload_date": f"2025{1 + i // 28:02d}{1 + i % 28:02d}",
+            "status": "pending" if i % 2 else "failed",
+        }
+    write_json(catalog_path(cdir), {"videos": videos})
+    return TestClient(create_app(root))
+
+
+def test_channel_pagination(tmp_path):
+    c = _big_channel(tmp_path)
+    p1 = c.get("/c/big").text
+    assert p1.count("<tr>") == 51  # cabecera + 50
+    assert "Página 1 de 3" in p1 and "pagina=2" in p1 and 'rel="prev"' not in p1
+    assert "Todos (120)" in p1
+    p3 = c.get("/c/big?pagina=3&estado=failed").text
+    assert "Página 3 de 2" not in p3 and "Página 2 de 2" in p3  # acotada a la última
+    assert "Fallido (60)" in p3 and "estado=failed" in p3
+    assert 'rel="next"' not in p3
+    assert "Página 1 de 3" in c.get("/c/big?pagina=abc").text
+    assert "pagina" not in c.get("/c/big?pagina=2").text.split('rel="prev"')[0].split("<a")[-1]
+
+
+def test_channel_sorting(tmp_path):
+    c = _big_channel(tmp_path, 30)
+    asc = c.get("/c/big?orden=-fecha").text.split("<table")[1]
+    assert asc.index("Titulo 000") < asc.index("Titulo 029")
+    assert 'aria-sort="ascending"' in asc.replace("\n", "") or "aria-sort" in asc
+    desc = c.get("/c/big?orden=fecha").text.split("<table")[1]
+    assert desc.index("Titulo 029") < desc.index("Titulo 000")
+    assert 'aria-sort="descending"' in desc
+    by_title = c.get("/c/big?orden=titulo").text
+    table = by_title.split("<table")[1]
+    assert table.index("Titulo 000") < table.index("Titulo 001")
+    assert 'aria-sort="ascending"' in table and "orden=fecha" in by_title
+    assert "orden=" not in c.get("/c/big?orden=zzz").text.split("<table")[1].split("</thead>")[1]
+
+
+def test_filter_page_sorting(labeled):
+    html = labeled.get("/categoria/tecnologia?orden=titulo").text
+    assert 'aria-sort="ascending"' in html
+    table = html.split("<table")[1]
+    assert table.index("Video Dos") < table.index("Video Uno")
+    assert "/categoria/tecnologia?orden=titulo" in html
+
+
+def test_search_matches_title_category_and_tags_in_both_paths(labeled):
+    store = Store(labeled.app.state.output)
+    row = _rows(store)["video-uno"]
+    cat, tag = row["category"], row["tags"][0]
+    # sin filtros: coincide por categoría y etiqueta
+    assert row["slug"] in labeled.get(f"/?q={cat}").text
+    assert row["slug"] in labeled.get(f"/?q={tag}").text
+    # con filtro activo: misma lógica (antes solo miraba el título)
+    filt = f"/?categoria={row['category_slug']}"
+    assert row["slug"] in labeled.get(f"{filt}&q={tag}").text
+    assert row["slug"] in labeled.get(f"{filt}&q={cat}").text
+    assert "Sin resultados" in labeled.get(f"{filt}&q=zzzz").text
+
+
+def test_home_search_label_and_placeholder(client):
+    html = client.get("/").text
+    assert 'placeholder="Buscar vídeos por título, categoría o etiqueta…"' in html
+    assert 'for="lib-q"' in html
+
+
+def test_home_order_and_filters_panel(labeled):
+    html = labeled.get("/").text
+    pos = [html.index(s) for s in ("Condensa un vídeo", "Últimos resúmenes", "<h2 class=\"lib-section-title\">Canales", "Filtrar por categoría o etiqueta")]
+    assert pos == sorted(pos)
+    assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
+    assert "CLASIFICACIÓN CON IA" in html.split('<details class="card label-panel">')[1]
+    active = labeled.get("/?categoria=tecnologia").text
+    assert "<details class=\"card label-panel\" open>" in active and "1 activo" in active
+
+
+def test_recent_has_thumbnail(client):
+    html = client.get("/").text
+    assert "https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg" in html
+
 def test_video_header_toolbar_and_reason_in_form(labeled):
     from algrano.labels import write_labels
     from algrano.models import Labels
@@ -454,3 +547,44 @@ def test_transcript_search_and_backlinks_markup(labeled):
     assert 'id="transcript-count"' in html and "/static/transcript.js" in html
     assert html.count('class="seg-back"') == html.count('class="seg cited"')
     assert 'class="badge badge-source"' not in html
+
+
+def _big_labeled(tmp_path, n=120):
+    root = tmp_path / "output"
+    store = Store(root)
+    cdir = store.channel_dir("UC9", "Big")
+    videos = {
+        f"v{i:010d}": {
+            "title": f"Titulo {i:03d}",
+            "upload_date": f"2025{1 + i // 28:02d}{1 + i % 28:02d}",
+            "status": "pending",
+            "category": "Redes",
+            "tags": ["wifi"],
+        }
+        for i in range(n)
+    }
+    write_json(catalog_path(cdir), {"videos": videos})
+    return TestClient(create_app(root))
+
+
+def test_category_and_tag_pages_paginate(tmp_path, monkeypatch):
+    c = _big_labeled(tmp_path)
+    monkeypatch.setattr(
+        library, "list_categories", lambda store: [{"name": "Redes", "slug": "redes", "count": 120}]
+    )
+    for path in ("/categoria/redes", "/t/wifi"):
+        p1 = c.get(path).text
+        assert p1.count("<tr>") == 51 and "Página 1 de 3" in p1 and "120 VÍDEOS" in p1
+        p3 = c.get(f"{path}?pagina=3&orden=titulo").text
+        assert p3.count("<tr>") == 21 and "Página 3 de 3" in p3 and "101–120 de 120" in p3
+        assert "orden=titulo" in p3 and 'rel="next"' not in p3
+        assert f'href="{path}?orden=titulo"' in c.get(f"{path}?pagina=2&orden=titulo").text
+
+
+def test_home_results_paginate_and_keep_filters(tmp_path):
+    c = _big_labeled(tmp_path)
+    html = c.get("/?categoria=redes&q=titulo&orden=titulo&pagina=2").text
+    assert "Página 2 de 3" in html and html.count("<tr>") == 51
+    assert "categoria=redes" in html and "q=titulo" in html and "pagina=3" in html
+    assert "#explorar" in html.split('rel="next"')[0].rsplit("<a", 1)[1]
+    assert "Página 1 de 3" in c.get("/?q=titulo").text

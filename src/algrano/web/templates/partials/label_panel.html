@@ -1,16 +1,19 @@
 {% from "partials/icons.html" import icon %}
 {#- Panel de categorías y etiquetas: filtros de la biblioteca. Contexto: categories, tags, categoria, tag, q. -#}
-{% if categories or tags %}
-<section class="card label-panel" aria-label="Categorías y etiquetas">
-  <div class="spread label-panel-head">
-    <h3>{{ icon("tag", 16) }} Categorías y etiquetas</h3>
-    {% if categoria or tag %}<a class="btn" href="/{% if q %}?q={{ q|urlencode }}{% endif %}">{{ icon("x", 16) }} Quitar filtros</a>{% endif %}
-  </div>
+{% from "partials/relabel.html" import relabel_buttons %}
+{% set active_count = (1 if categoria else 0) + (1 if tag else 0) %}
+{% if categories or tags or show_relabel %}
+<details class="card label-panel"{% if active_count %} open{% endif %}>
+  <summary class="label-panel-head">
+    <span class="label-panel-title">{{ icon("tag", 16) }} Filtrar por categoría o etiqueta{% if active_count %} <span class="badge">{{ active_count }} {{ "activo" if active_count == 1 else "activos" }}</span>{% endif %}</span>
+    {{ icon("chevron-down", 16) }}
+  </summary>
+  {% if categoria or tag %}<p class="label-panel-clear"><a class="btn btn-sm" href="/{% if q %}?q={{ q|urlencode }}{% endif %}#explorar">{{ icon("x", 16) }} Quitar filtros</a></p>{% endif %}
   {% if categories %}
   <p class="eyebrow">CATEGORÍAS</p>
   <nav class="chips" aria-label="Filtrar por categoría">
     {% for c in categories %}
-    <a class="chip{% if categoria == c.slug %} active{% endif %}" href="/?categoria={{ c.slug }}{% if tag %}&amp;tag={{ tag|urlencode }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if categoria == c.slug %} aria-current="true"{% endif %}>{{ c.name }} <span class="num">{{ c.count }}</span></a>
+    <a class="chip{% if categoria == c.slug %} active{% endif %}" href="/?categoria={{ c.slug }}{% if tag %}&amp;tag={{ tag|urlencode }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#explorar"{% if categoria == c.slug %} aria-current="true"{% endif %}>{{ c.name }} <span class="num">{{ c.count }}</span></a>
     {% endfor %}
   </nav>
   {% endif %}
@@ -18,9 +21,12 @@
   <p class="eyebrow">ETIQUETAS</p>
   <nav class="chips chips-tags" aria-label="Filtrar por etiqueta">
     {% for t in tags %}
-    <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="/?tag={{ t.tag|urlencode }}{% if categoria %}&amp;categoria={{ categoria }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
+    <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="/?tag={{ t.tag|urlencode }}{% if categoria %}&amp;categoria={{ categoria }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#explorar"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
     {% endfor %}
   </nav>
   {% endif %}
-</section>
+  {% if show_relabel %}
+  <div class="label-panel-foot"><span class="eyebrow">CLASIFICACIÓN CON IA</span>{{ relabel_buttons() }}</div>
+  {% endif %}
+</details>
 {% endif %}

@@ -1,7 +1,8 @@
 {% from "partials/label_chips.html" import row_labels %}
+{% from "partials/sort_th.html" import sort_th %}
 <div class="table-wrap">
 <table class="lib-table">
-  <thead><tr><th>Vídeo</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead>
+  <thead><tr>{{ sort_th("Vídeo", "titulo", sort) }}<th scope="col">Canal</th>{{ sort_th("Fecha", "fecha", sort) }}<th scope="col">Estado</th></tr></thead>
   <tbody>
   {% for r in results %}
     <tr>
