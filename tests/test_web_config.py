@@ -204,3 +204,12 @@ def test_form_post_keeps_labels(client, config_path):
     response = client.post("/ajustes", data=_form(harness="claude"), follow_redirects=False)
     assert response.status_code in (302, 303)
     assert read_config(config_path) == {"harness": "claude", "labels": LABELS}
+
+
+def test_settings_hosts_library_relabel(client):
+    html = client.get("/ajustes").text
+    section = html.split('class="card settings-relabel"', 1)[1]
+    assert "Clasificar pendientes" in section and "Reclasificar todo" in section
+    assert 'action="/trabajos/reclasificar"' in section
+    assert section.index("Clasificar pendientes") > 0
+    assert html.index("</form>") < html.index('class="card settings-relabel"')

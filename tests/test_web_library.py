@@ -441,8 +441,10 @@ def test_relabel_buttons_on_pages(labeled):
     channel = labeled.get("/c/demo").text
     assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
     home = labeled.get("/").text
-    assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home
-    assert 'data-confirm-title="Reclasificar todo"' in home and "confirm('" not in home
+    assert 'action="/trabajos/reclasificar"' not in home  # la acción de biblioteca vive en Ajustes
+    settings = labeled.get("/ajustes").text
+    assert 'action="/trabajos/reclasificar"' in settings and "Reclasificar todo" in settings
+    assert 'data-confirm-title="Reclasificar todo"' in settings and "confirm('" not in settings
 
 
 def _big_channel(tmp_path, n=120):
@@ -522,7 +524,7 @@ def test_home_order_and_filters_panel(labeled):
     pos = [html.index(s) for s in ("Condensa un vídeo", "Últimos resúmenes", "<h2 class=\"lib-section-title\">Canales", "Filtrar por categoría o etiqueta")]
     assert pos == sorted(pos)
     assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
-    assert "CLASIFICACIÓN CON IA" in html.split('<details class="card label-panel">')[1]
+    assert "CLASIFICACIÓN CON IA" not in html and "Clasificar pendientes" not in html
     active = labeled.get("/?categoria=tecnologia").text
     assert "<details class=\"card label-panel\" open>" in active and "1 activo" in active
 
