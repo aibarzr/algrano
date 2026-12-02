@@ -30,8 +30,8 @@
         <a href="/trabajos" {% if active == "jobs" %}aria-current="page"{% endif %}>{{ icon("list", 20) }}<span>Trabajos</span><span class="activity" aria-live="polite" hx-get="/trabajos/activos" hx-trigger="load, every 3s" hx-swap="innerHTML"></span></a>
         <a href="/ajustes" {% if active == "settings" %}aria-current="page"{% endif %}>{{ icon("settings", 20) }}<span>Ajustes</span></a>
       </nav>
-      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Tema claro" aria-pressed="false">
-        <span class="when-dark">{{ icon("sun", 20) }}</span><span class="when-light">{{ icon("moon", 20) }}</span>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Tema: sistema" title="Tema: sistema" data-mode="system">
+        <span class="tm tm-system">{{ icon("monitor", 20) }}</span><span class="tm tm-light">{{ icon("sun", 20) }}</span><span class="tm tm-dark">{{ icon("moon", 20) }}</span>
       </button>
     </div>
   </header>
@@ -40,18 +40,34 @@
   </main>
   <footer class="footer"><span class="eyebrow">SÍNTESIS MULTIMODAL · VIDEO • AUDIO • TEXTO</span></footer>
   <script>
-    var themeBtn = document.getElementById('theme-toggle');
-    function syncTheme() {
-      themeBtn.setAttribute('aria-pressed', document.documentElement.getAttribute('data-theme') === 'light' ? 'true' : 'false');
-    }
-    syncTheme();
-    themeBtn.addEventListener('click', function () {
-      var r = document.documentElement;
-      var t = r.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-      r.setAttribute('data-theme', t);
-      syncTheme();
-      try { localStorage.setItem('algrano-theme', t); } catch (e) {}
-    });
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+      var LABELS = { system: 'sistema', light: 'claro', dark: 'oscuro' };
+      var NEXT = { system: 'light', light: 'dark', dark: 'system' };
+      function stored() {
+        try { var t = localStorage.getItem('algrano-theme'); if (t === 'light' || t === 'dark') return t; } catch (e) {}
+        return 'system';
+      }
+      function apply(mode) {
+        var eff = mode === 'system' ? (mq && mq.matches ? 'light' : 'dark') : mode;
+        document.documentElement.setAttribute('data-theme', eff);
+        btn.setAttribute('data-mode', mode);
+        var text = 'Tema: ' + LABELS[mode];
+        btn.setAttribute('aria-label', text);
+        btn.setAttribute('title', text);
+      }
+      apply(stored());
+      btn.addEventListener('click', function () {
+        var mode = NEXT[stored()];
+        try {
+          if (mode === 'system') localStorage.removeItem('algrano-theme');
+          else localStorage.setItem('algrano-theme', mode);
+        } catch (e) {}
+        apply(mode);
+      });
+      if (mq && mq.addEventListener) mq.addEventListener('change', function () { if (stored() === 'system') apply('system'); });
+    })();
   </script>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
     <h3 id="confirm-title"></h3>

@@ -119,7 +119,7 @@ def test_get_shows_effective_values_and_origins(client, config_path, monkeypatch
     assert "variable ALGRANO_CODEX_MODEL" in html
     assert str(config_path) in html
     assert "por defecto" in html
-    assert "BIN: " in html
+    assert "Ejecutable " in html
     assert 'action="/ajustes"' in html
 
 

@@ -8,16 +8,16 @@
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / CANAL</p>
 <h1>{{ channel.name }}</h1>
 <p class="num lib-meta">
-  {{ channel.total }} VÍDEO{{ "" if channel.total == 1 else "S" }}
-  · {{ channel.counts.summarized }} {{ 'RESUMIDO' if channel.counts.summarized == 1 else 'RESUMIDOS' }}{% if channel.counts.pending %} · {{ channel.counts.pending }} {{ 'PENDIENTE' if channel.counts.pending == 1 else 'PENDIENTES' }}{% endif %}{% if channel.counts.no_subtitles %} · {{ channel.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if channel.counts.failed %} · {{ channel.counts.failed }} {{ 'FALLIDO' if channel.counts.failed == 1 else 'FALLIDOS' }}{% endif %}
-  {% if channel.updated_at %}· ACTUALIZADO {{ channel.updated_at[:10] }}{% endif %}
-  {% if channel.url %}· <a href="{{ channel.url }}" rel="noopener" target="_blank">YOUTUBE {{ icon("external-link", 12) }}</a>{% endif %}
+  {{ channel.total }} {{ "vídeo" if channel.total == 1 else "vídeos" }}
+  · {{ channel.counts.summarized }} {{ 'resumido' if channel.counts.summarized == 1 else 'resumidos' }}{% if channel.counts.pending %} · {{ channel.counts.pending }} {{ 'pendiente' if channel.counts.pending == 1 else 'pendientes' }}{% endif %}{% if channel.counts.no_subtitles %} · {{ channel.counts.no_subtitles }} sin subtítulos{% endif %}{% if channel.counts.failed %} · {{ channel.counts.failed }} {{ 'fallido' if channel.counts.failed == 1 else 'fallidos' }}{% endif %}
+  {% if channel.updated_at %}· actualizado {{ channel.updated_at|fecha }}{% endif %}
+  {% if channel.url %}· <a href="{{ channel.url }}" rel="noopener" target="_blank">YouTube {{ icon("external-link", 12) }}</a>{% endif %}
 </p>
 
 {% if profile and profile.dominant %}
 <p class="lib-habitual"><span class="eyebrow">TEMÁTICA HABITUAL</span>
   <a class="chip chip-cat" href="/categoria/{{ dominant_slug }}">{{ profile.dominant }}</a>
-  {% if profile.n %}<span class="num">{{ profile.share }}/{{ profile.n }} VÍDEOS RECIENTES</span>{% endif %}
+  {% if profile.n %}<span class="num">{{ profile.share }}/{{ profile.n }} vídeos recientes</span>{% endif %}
   {% if profile.pinned %}<span class="badge">fijada</span>{% endif %}
 </p>
 {% endif %}
@@ -39,7 +39,7 @@
     </div>
     <p class="field-hint">Procesa los vídeos nuevos y reintenta los pendientes y fallidos.</p>
     <details class="options">
-      <summary>Opciones {{ icon("chevron-down", 16) }}</summary>
+      <summary>Opciones avanzadas {{ icon("chevron-down", 16) }}</summary>
       <div class="options-body">
         <div hx-get="/harness-selector" hx-trigger="load" hx-swap="outerHTML"></div>
       </div>

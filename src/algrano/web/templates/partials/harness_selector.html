@@ -2,7 +2,7 @@
   {% if config_error %}<div class="callout callout-error flash error">Configuración: {{ config_error }}</div>{% endif %}
   <div class="grid-2">
     <div class="field">
-      <label for="harness">Harness</label>
+      <label for="harness">Motor</label>
       <select id="harness" name="harness"
               hx-get="/harness-selector" hx-trigger="change"
               hx-target="closest .harness-selector" hx-swap="outerHTML"
@@ -26,7 +26,7 @@
       </select>
     </div>
     <div class="field">
-      <label for="timeout">Timeout por llamada (segundos)</label>
+      <label for="timeout">Tiempo límite por llamada (segundos)</label>
       <input type="number" id="timeout" name="timeout" min="1" step="any" value="{{ timeout }}" placeholder="{{ timeout_placeholder }}">
     </div>
   </div>

@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.templating import Jinja2Templates
 
-from algrano.web.timefmt import relative_time
+from algrano.web.timefmt import fecha, relative_time
 
 WEB_DIR = Path(__file__).parent
 _HOST_RE = re.compile(r"^(localhost|127\.0\.0\.1)(:\d+)?$")
@@ -42,6 +42,7 @@ def create_app(output: Path, config_path: Path | None = None) -> FastAPI:
         directory=WEB_DIR / "templates"
     )  # autoescape activo para .html
     app.state.templates.env.filters["hace"] = relative_time
+    app.state.templates.env.filters["fecha"] = fecha
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 
     @app.middleware("http")

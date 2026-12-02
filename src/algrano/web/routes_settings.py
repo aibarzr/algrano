@@ -61,7 +61,7 @@ def _data_from_fields(fields: dict[str, str]) -> dict[str, Any]:
     data: dict[str, Any] = {}
     if fields["harness"]:
         data["harness"] = fields["harness"]
-    timeout = _parse_timeout(fields["timeout"], "El timeout global")
+    timeout = _parse_timeout(fields["timeout"], "El tiempo límite global")
     if timeout is not None:
         data["timeout"] = timeout
     for name in HARNESSES:
@@ -69,7 +69,7 @@ def _data_from_fields(fields: dict[str, str]) -> dict[str, Any]:
         for key in HARNESS_KEYS:
             value = fields[f"{name}.{key}"]
             if key == "timeout":
-                value = _parse_timeout(value, f"El timeout de {name}")
+                value = _parse_timeout(value, f"El tiempo límite de {name}")
             if value not in (None, ""):
                 table[key] = value
         if table:
