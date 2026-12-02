@@ -63,7 +63,7 @@
   {% set show_relabel = channels|length > 0 %}
   {% include "partials/label_panel.html" %}
 
-  <div id="results">
+  <div id="results" aria-live="polite">
   {% if q.strip() or filtered %}
     <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
     {% if results %}
