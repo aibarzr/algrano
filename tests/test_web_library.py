@@ -427,3 +427,22 @@ def test_relabel_buttons_on_pages(labeled):
     assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
     home = labeled.get("/").text
     assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home
+
+
+def test_video_header_toolbar_and_reason_in_form(labeled):
+    from algrano.labels import write_labels
+    from algrano.models import Labels
+
+    store = Store(labeled.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    write_labels(
+        store, cdir, "video-legacy", Labels("Cocina", ["a", "b", "c", "d", "e"], "auto", reason="Habla de pasta")
+    )
+    html = labeled.get("/c/demo/video-legacy").text
+    assert 'class="more-menu"' in html and 'id="regen-open"' in html
+    assert 'class="chip chip-more"' in html and "+2" in html
+    assert html.count("tag-extra") == 2
+    # el motivo vive dentro del formulario de edición, no como texto suelto
+    form = html[html.index('id="labels-form"') :]
+    assert "Motivo de la clasificación:</strong> Habla de pasta" in form
+    assert html.index("Habla de pasta") > html.index('id="labels-form"')
