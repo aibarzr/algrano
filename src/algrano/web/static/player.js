@@ -117,6 +117,8 @@
   var cancel = document.getElementById("regen-cancel");
   if (dialog && openBtn) {
     openBtn.addEventListener("click", function () {
+      var menu = openBtn.closest("details");
+      if (menu) menu.open = false;
       if (dialog.showModal) dialog.showModal();
       else dialog.setAttribute("open", "");
     });

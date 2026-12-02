@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/relabel.html" import relabel_buttons %}
 {% block title %}{{ v.title }}{% endblock %}
 {% block wrap_class %}wrap-read{% endblock %}
 {% macro point(p) -%}
@@ -12,28 +13,35 @@
 <h1>{{ v.title }}</h1>
 
 <div class="row lib-metarow">
-  <span class="badge badge-source">VIDEO</span>
-  <span class="badge">{{ v.lang }}</span>
-  {% if v.auto %}<span class="badge badge-no_subtitles">automática</span>{% endif %}
   <span class="num">{{ v.date_label }}</span>
   <span class="num">{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
+  <span class="badge">{{ v.lang }}</span>
+  {% if v.auto %}<span class="badge badge-no_subtitles" title="Resumen basado en subtítulos automáticos; pueden contener errores.">automática</span>{% endif %}
 </div>
 
 {% include "partials/labels_block.html" %}
 
 <div class="row lib-header-actions">
   <a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">{{ icon("external-link", 16) }} Ver en YouTube</a>
-  <button type="button" class="btn" id="regen-open">{{ icon("rotate-cw", 16) }} Regenerar</button>
-  {% if v.tracks|length > 1 %}
-  <form method="get" class="row lib-track">
-    <label for="pista" class="sr-only">Pista</label>
-    <select id="pista" name="pista" onchange="this.form.submit()" aria-label="Pista">
-      {% for t in v.tracks %}
-      <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.lang }} · {{ "automática" if t.auto else "manual" }}</option>
-      {% endfor %}
-    </select>
-  </form>
-  {% endif %}
+  <details class="more-menu">
+    <summary class="btn">Más acciones {{ icon("chevron-down", 16) }}</summary>
+    <div class="more-panel">
+      <button type="button" class="btn btn-sm" id="regen-open">{{ icon("rotate-cw", 16) }} Regenerar</button>
+      <button type="button" class="btn btn-sm" id="labels-edit"
+              onclick="var f=document.getElementById('labels-form');f.hidden=!f.hidden;if(!f.hidden){f.scrollIntoView({block:'nearest'});}this.closest('details').open=false">{{ icon("tag", 16) }} Editar etiquetas</button>
+      {{ relabel_buttons(v.channel_slug, v.slug, manual=(v.labels and v.labels.source == "manual")) }}
+      {% if v.tracks|length > 1 %}
+      <form method="get" class="row lib-track">
+        <label for="pista" class="muted">Pista</label>
+        <select id="pista" name="pista" onchange="this.form.submit()" aria-label="Pista">
+          {% for t in v.tracks %}
+          <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.lang }} · {{ "automática" if t.auto else "manual" }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
+    </div>
+  </details>
 </div>
 
 <dialog id="regen-dialog" aria-labelledby="regen-title">
@@ -51,9 +59,6 @@
   </form>
 </dialog>
 
-{% if v.auto %}
-<div class="callout callout-warn">Resumen basado en subtítulos automáticos; pueden contener errores.</div>
-{% endif %}
 {% if v.legacy %}
 <div class="callout callout-warn">Este resumen es antiguo y no incluye el resumen desarrollado. Puedes regenerarlo con la transcripción guardada.</div>
 {% endif %}

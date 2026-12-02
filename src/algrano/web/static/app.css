@@ -323,7 +323,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .lib-meta { margin: calc(var(--space-3) * -1) 0 var(--space-5); color: var(--text-muted); }
 .lib-actions { margin-bottom: var(--space-5); }
 input[type=number].lib-limit { width: 160px; }
-.lib-metarow { margin-bottom: var(--space-4); gap: var(--space-3); }
+.lib-metarow { margin-bottom: var(--space-3); gap: var(--space-3); }
 .lib-header-actions { margin-bottom: var(--space-6); }
 .lib-track select { width: auto; padding: 4px 12px; font-size: 13px; }
 .lib-dialog-actions { justify-content: flex-end; margin-top: var(--space-4); }
@@ -360,3 +360,25 @@ input[type=number].lib-limit { width: 160px; }
 /* Reclasificación con IA */
 .lib-relabel { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; }
 .relabel-form { gap: var(--space-2); margin: 0; }
+
+/* ---- página de vídeo: cabecera compacta ---- */
+.lib-header-actions { align-items: flex-start; }
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu[open] > summary .icon { transform: rotate(180deg); }
+.more-panel { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; min-width: 240px; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); padding: var(--space-3); background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-lg); }
+.more-panel .btn, .more-panel .relabel-form { justify-content: flex-start; width: 100%; }
+.more-panel .relabel-form .btn { width: 100%; }
+.more-panel .lib-track { justify-content: space-between; flex-wrap: nowrap; }
+.chip-more { display: none; }
+.labels-reason { margin: 0 0 var(--space-3); font-size: 14px; color: var(--text-secondary); }
+.labels-reason strong { color: var(--text-primary); font-weight: 600; }
+@media (max-width: 639px) {
+  .labels-chips { flex-wrap: wrap; }
+  .chip-more { display: inline-block; }
+  .labels-block:not(.tags-open) .tag-extra { display: none; }
+  .lib-header-actions { margin-bottom: var(--space-4); }
+  .more-panel { left: auto; right: 0; }
+  h1 { font-size: 24px; margin-bottom: var(--space-3); }
+}
