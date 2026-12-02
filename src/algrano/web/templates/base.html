@@ -117,6 +117,8 @@
         s.disabled = true;
         s.setAttribute('aria-busy', 'true');
         s.classList.add('is-pending');
+        var st = f.querySelector('[role=status]');
+        if (st) st.textContent = 'Enviando…';
       }, 0);
     });
     window.addEventListener('pageshow', function (e) {

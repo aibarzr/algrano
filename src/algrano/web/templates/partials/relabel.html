@@ -2,6 +2,7 @@
 {#- Formularios que encolan una reclasificación con IA (POST /trabajos/reclasificar). -#}
 {% macro relabel_buttons(canal=None, video=None, manual=False) -%}
 <form method="post" action="/trabajos/reclasificar" class="row relabel-form">
+  <span class="sr-only" role="status"></span>
   {% if canal %}<input type="hidden" name="canal" value="{{ canal }}">{% endif %}
   {% if video %}<input type="hidden" name="video" value="{{ video }}">{% endif %}
   {% if video %}
