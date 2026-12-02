@@ -8,23 +8,7 @@
 {% else %}
 <div class="eyebrow">TRABAJO <span class="mono">{{ job.id }}</span></div>
 <h1 class="job-title">{{ {"channel": "Canal", "relabel": "Reclasificar"}.get(job.kind, "Vídeo") }} <span class="mono job-url">{{ job.params.url }}</span></h1>
-<dl class="job-meta mono">
-  <div><dt>motor</dt><dd>{{ harness_label }}</dd></div>
-  <div><dt>modelo</dt><dd>{{ job.model or "por defecto" }}</dd></div>
-  <div><dt>razonamiento</dt><dd>{{ job.reasoning_effort or "por defecto" }}</dd></div>
-  {% if job.kind == "relabel" %}
-  <div><dt>alcance</dt><dd>{{ "solo pendientes" if job.params.only_pending else "todos" }}</dd></div>
-  <div><dt>manuales</dt><dd>{{ "se sustituyen" if job.params.force else "se conservan" }}</dd></div>
-  {% else %}
-  <div><dt>idioma</dt><dd>{{ job.params.lang or "por defecto" }}</dd></div>
-  {% if job.kind == "channel" %}<div><dt>límite</dt><dd>{{ job.params.limit or "todos" }}</dd></div>{% endif %}
-  <div><dt>regenerar</dt><dd>{{ "sí" if job.params.refresh_summary else "no" }}</dd></div>
-  <div><dt>reclasificar</dt><dd>{{ "sí" if job.params.refresh_labels else "no" }}</dd></div>
-  {% endif %}
-  <div><dt>creado</dt><dd>{{ job.created.strftime("%H:%M:%S") }}</dd></div>
-  <div><dt>iniciado</dt><dd>{{ job.started.strftime("%H:%M:%S") if job.started else "—" }}</dd></div>
-  <div><dt>terminado</dt><dd>{{ job.finished.strftime("%H:%M:%S") if job.finished else "—" }}</dd></div>
-</dl>
+{% include "partials/job_meta.html" %}
 <div {% if job.is_active %}hx-ext="sse" sse-connect="/trabajos/{{ job.id }}/stream" sse-close="done"{% endif %}>
   <div id="job-state" role="status" aria-live="polite"{% if job.is_active %} sse-swap="done"{% endif %}>
     {% include "partials/job_state.html" %}

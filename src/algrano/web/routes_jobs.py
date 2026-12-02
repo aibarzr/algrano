@@ -265,9 +265,11 @@ async def job_stream(request: Request, job_id: str):
                 last_progress = progress
                 yield _sse("progress", progress_tpl.render(job=job, progress=progress).strip())
             if finished:
-                html = request.app.state.templates.get_template("partials/job_state.html").render(
-                    request=request, **_job_ctx(request, job)
-                )
+                ctx = _job_ctx(request, job)
+                env = request.app.state.templates
+                html = env.get_template("partials/job_state.html").render(request=request, **ctx)
+                # Los metadatos (hora de fin) se sustituyen fuera de banda.
+                html += env.get_template("partials/job_meta.html").render(oob=True, **ctx)
                 yield _sse("done", html.replace("\r", ""))
                 return
             if await request.is_disconnected():

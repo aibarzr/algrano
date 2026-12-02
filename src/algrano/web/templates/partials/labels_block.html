@@ -26,6 +26,9 @@
       <label for="lbl-tags">Etiquetas</label>
       <input type="text" id="lbl-tags" name="tags" data-tag-input value="{% if lb %}{{ lb.tags|join(', ') }}{% endif %}" placeholder="separadas por comas" autocomplete="off">
     </div>
-    <button class="btn btn-primary" type="submit">Guardar</button>
+    <div class="labels-form-actions">
+      <button class="btn btn-primary" type="submit">Guardar</button>
+      <button class="btn" type="button" onclick="this.form.hidden=true">Cancelar</button>
+    </div>
   </form>
 </section>

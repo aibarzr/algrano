@@ -213,3 +213,10 @@ def test_settings_hosts_library_relabel(client):
     assert 'action="/trabajos/reclasificar"' in section
     assert section.index("Clasificar pendientes") > 0
     assert html.index("</form>") < html.index('class="card settings-relabel"')
+
+
+def test_saved_notice_shows_file_name_not_full_path(client, config_path):
+    html = client.get("/ajustes?ok=1").text
+    notice = html.split('class="callout callout-ok"', 1)[1].split("</div>", 1)[0]
+    assert "<code" in notice and ">algrano.toml<" in notice
+    assert f">{config_path}<" not in notice
