@@ -10,10 +10,10 @@ from algrano import labels as labels_mod
 from algrano.channel import process_channel
 from algrano.config import Settings, load_settings
 from algrano.harnesses import HARNESSES, get_harness, make_llm
-from algrano.index import write_index
-from algrano.models import AlgranoError, ProviderUnavailableError
+from algrano.models import AlgranoError
 from algrano.pipeline import Log, process_video
-from algrano.storage import Store, catalog_path, read_json, write_json
+from algrano.relabel import relabel, select_channels
+from algrano.storage import Store
 from algrano.urls import classify_url
 from algrano.youtube import YouTube
 
@@ -248,16 +248,6 @@ def build_relabel_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _select_channels(store: Store, slug: str | None) -> list[tuple[Path, dict]]:
-    channels = store.channels()
-    if slug is None:
-        return channels
-    chosen = [(d, m) for d, m in channels if slug in (d.name, m.get("slug"))]
-    if not chosen:
-        raise AlgranoError(f"No existe el canal {slug!r} en {store.root}.")
-    return chosen
-
-
 def _channel_slugs(meta: dict) -> list[str]:
     videos = meta.get("videos")
     return sorted({str(v) for v in videos.values()}) if isinstance(videos, dict) else []
@@ -267,7 +257,7 @@ def run_tags(argv: list[str]) -> int:
     args = build_tags_parser().parse_args(argv)
     store = Store(Path(args.output))
     try:
-        channels = _select_channels(store, args.canal)
+        channels = select_channels(store, args.canal)
     except AlgranoError as error:
         print(f"algrano: error: {error}", file=sys.stderr)
         return 1
@@ -299,25 +289,6 @@ def run_tags(argv: list[str]) -> int:
     return 0
 
 
-def _chronological(store: Store, channel_dir: Path, meta: dict) -> list[tuple[str, str]]:
-    """(video_id, slug) con resumen, por fecha de subida ascendente y sin fecha al final."""
-    videos = meta.get("videos")
-    items = []
-    for video_id, slug in videos.items() if isinstance(videos, dict) else []:
-        slug = str(slug)
-        if not store.summary_tracks(channel_dir, slug):
-            continue
-        try:
-            info = read_json(store.video_dir(channel_dir, slug) / "video.json")
-        except (OSError, ValueError):
-            info = None
-        date = info.get("upload_date") if isinstance(info, dict) else None
-        date = date if isinstance(date, str) and date else None
-        items.append((date is None, date or "", slug, str(video_id)))
-    items.sort()
-    return [(video_id, slug) for _, _, slug, video_id in items]
-
-
 def run_relabel(argv: list[str]) -> int:
     args = build_relabel_parser().parse_args(argv)
 
@@ -334,85 +305,23 @@ def run_relabel(argv: list[str]) -> int:
         )
         for warning in settings.warnings:
             print(f"algrano: {warning}", file=sys.stderr)
-        store = Store(Path(args.output))
-        channels = _select_channels(store, args.canal)
-        llm = make_llm(settings)
+        result = relabel(
+            Store(Path(args.output)),
+            settings.labels,
+            make_llm(settings),
+            channel=args.canal,
+            only_pending=args.solo_pendientes,
+            force=args.force,
+            log=log,
+        )
     except AlgranoError as error:
         print(f"algrano: error: {error}", file=sys.stderr)
         return 1
-
-    counts = {"clasificados": 0, "omitidos": 0, "manuales": 0, "fallidos": 0}
-    stopped = False
-    try:
-        for channel_dir, meta in channels:
-            cpath = catalog_path(channel_dir)
-            try:
-                catalog = read_json(cpath)
-            except (OSError, ValueError):
-                catalog = None
-            if not isinstance(catalog, dict) or not isinstance(catalog.get("videos"), dict):
-                catalog = None
-            by_slug = {}
-            if catalog is not None:
-                by_slug = {
-                    Path(str(v.get("summary_file"))).stem: v
-                    for v in catalog["videos"].values()
-                    if isinstance(v, dict) and v.get("summary_file")
-                }
-            log(f"Canal: {meta.get('name') or channel_dir.name}")
-            for video_id, slug in _chronological(store, channel_dir, meta):
-                existing = labels_mod.read_labels(store, channel_dir, slug)
-                if existing is not None and args.solo_pendientes:
-                    counts["omitidos"] += 1
-                    continue
-                if existing is not None and existing.source == "manual" and not args.force:
-                    counts["manuales"] += 1
-                    continue
-                log(f"{slug}")
-                try:
-                    result = labels_mod.label_video(
-                        store,
-                        settings.labels,
-                        channel_dir,
-                        slug,
-                        llm,
-                        refresh=True,
-                        force=args.force,
-                        log=log,
-                    )
-                except ProviderUnavailableError as exc:
-                    log(f"Proveedor no disponible; se detiene: {exc}")
-                    stopped = True
-                    break
-                if result is None:
-                    counts["fallidos"] += 1
-                    continue
-                counts["clasificados"] += 1
-                item = catalog["videos"].get(video_id) if catalog is not None else None
-                if item is None:
-                    item = by_slug.get(slug)
-                if item is not None:
-                    item["category"] = result.category
-                    item["tags"] = list(result.tags)
-            if catalog is not None:
-                write_json(cpath, catalog)
-                write_index(
-                    channel_dir,
-                    str(catalog.get("channel_name") or meta.get("name") or channel_dir.name),
-                    catalog,
-                    profile=labels_mod.channel_profile(store, channel_dir),
-                )
-            if stopped:
-                break
     except KeyboardInterrupt:
         print("algrano: interrumpido.", file=sys.stderr)
         return 130
-    print(
-        f"algrano: Clasificados: {counts['clasificados']} · Omitidos: {counts['omitidos']}"
-        f" · Manuales conservados: {counts['manuales']} · Fallidos: {counts['fallidos']}",
-        file=sys.stderr,
-    )
-    if stopped:
+    print(f"algrano: {result.summary_line()}", file=sys.stderr)
+    if result.stopped_by_provider:
         print(
             f"algrano: error: {get_harness(settings.harness).label} no está disponible "
             "(límite de uso o sesión). Vuelve a ejecutar más tarde.",

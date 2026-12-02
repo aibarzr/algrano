@@ -7,7 +7,7 @@
   {% for job in jobs %}
     <tr>
       <td><a class="mono" href="/trabajos/{{ job.id }}">{{ job.id }}</a></td>
-      <td>{% if job.kind == "channel" %}<span class="badge badge-channel">CANAL</span>{% else %}<span class="badge badge-source">VIDEO</span>{% endif %}</td>
+      <td>{% if job.kind == "channel" %}<span class="badge badge-channel">CANAL</span>{% elif job.kind == "relabel" %}<span class="badge">ETIQUETAS</span>{% else %}<span class="badge badge-source">VIDEO</span>{% endif %}</td>
       <td class="job-target" title="{{ job.params.url }}">{{ job.params.url }}</td>
       <td class="mono">{{ job.harness }}</td>
       <td class="mono">{{ job.created.strftime("%H:%M:%S") }}</td>

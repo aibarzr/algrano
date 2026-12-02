@@ -126,6 +126,7 @@ async def create_job(request: Request):
         "url": values.get("url", ""),
         "lang": values.get("lang"),
         "refresh_summary": values.get("refresh_summary", "") not in ("", "0", "false"),
+        "refresh_labels": values.get("refresh_labels", "") not in ("", "0", "false"),
         "limit": values.get("limit"),
         "harness": values.get("harness"),
         "model": values.get("model"),
@@ -136,6 +137,24 @@ async def create_job(request: Request):
         job = request.app.state.jobs.submit(params)
     except AlgranoError as e:
         return _form_page(request, values, str(e), 400)
+    return RedirectResponse(f"/trabajos/{job.id}", status_code=303)
+
+
+@router.post("/trabajos/reclasificar")
+async def create_relabel_job(request: Request):
+    """Encola una reclasificación: biblioteca, canal (`canal`) o vídeo (`canal` + `video`)."""
+    values = await _form(request)
+    flag = ("", "0", "false")
+    params = {
+        "canal": values.get("canal"),
+        "video": values.get("video"),
+        "only_pending": values.get("only_pending", "") not in flag,
+        "force": values.get("force", "") not in flag,
+    }
+    try:
+        job = request.app.state.jobs.submit_relabel(params)
+    except AlgranoError as e:
+        return HTMLResponse(escape(str(e)), status_code=400)
     return RedirectResponse(f"/trabajos/{job.id}", status_code=303)
 
 

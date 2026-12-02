@@ -356,3 +356,7 @@ input[type=number].lib-limit { width: 160px; }
 .labels-toggle { padding: 4px 12px; }
 .labels-form { margin-top: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); max-width: 480px; }
 .labels-form[hidden] { display: none; }
+
+/* Reclasificación con IA */
+.lib-relabel { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; }
+.relabel-form { gap: var(--space-2); margin: 0; }
