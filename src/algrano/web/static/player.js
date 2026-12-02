@@ -43,6 +43,7 @@
     player = null;
     if (mini) mini.remove();
     mini = null;
+    document.body.classList.remove("has-mini-player");
     if (lastChip) lastChip.classList.remove("active");
     lastChip = null;
   }
@@ -76,6 +77,7 @@
     frame.className = "mini-frame";
     mini.append(head, frame);
     document.body.appendChild(mini);
+    document.body.classList.add("has-mini-player");
     loadApi();
   }
 
@@ -146,6 +148,8 @@
   var cancel = document.getElementById("regen-cancel");
   if (dialog && openBtn) {
     openBtn.addEventListener("click", function () {
+      var menu = openBtn.closest("details");
+      if (menu) menu.open = false;
       if (dialog.showModal) dialog.showModal();
       else dialog.setAttribute("open", "");
     });

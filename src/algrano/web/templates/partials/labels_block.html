@@ -1,23 +1,21 @@
 {% from "partials/icons.html" import icon %}
-{% from "partials/relabel.html" import relabel_buttons %}
 {#- Categoría, etiquetas y formulario de edición de un vídeo. Contexto: v, all_categories, error, editing. -#}
 {% set lb = v.labels %}
 <section id="labels-block" class="labels-block" aria-label="Categoría y etiquetas">
-  <div class="row">
+  <div class="row labels-chips">
     {% if lb and lb.category %}<a class="chip chip-cat" href="/categoria/{{ lb.category_slug }}">{{ lb.category }}</a>{% endif %}
-    {% if lb %}{% for t in lb.tags %}<a class="chip chip-tag" href="/t/{{ t }}">#{{ t }}</a>{% endfor %}{% endif %}
+    {% if lb %}{% for t in lb.tags %}<a class="chip chip-tag{% if loop.index > 3 %} tag-extra{% endif %}" href="/t/{{ t }}">#{{ t }}</a>{% endfor %}
+    {% if lb.tags|length > 3 %}<button type="button" class="chip chip-more" aria-expanded="false"
+      onclick="var b=document.getElementById('labels-block');var o=b.classList.toggle('tags-open');this.setAttribute('aria-expanded',String(o));this.textContent=o?'menos':'+{{ lb.tags|length - 3 }}'">+{{ lb.tags|length - 3 }}</button>{% endif %}{% endif %}
     {% if not lb %}<span class="muted">Sin clasificar</span>{% endif %}
     {% if lb and lb.source == "manual" %}<span class="badge" title="Editado a mano">manual</span>{% endif %}
-    <button type="button" class="btn labels-toggle" aria-expanded="{{ 'true' if editing else 'false' }}" aria-controls="labels-form"
-            onclick="var f=document.getElementById('labels-form');f.hidden=!f.hidden;this.setAttribute('aria-expanded',String(!f.hidden))">{{ icon("tag", 16) }} Editar</button>
-    {{ relabel_buttons(v.channel_slug, v.slug, manual=(lb and lb.source == "manual")) }}
   </div>
-  {% if lb and lb.reason %}<p class="field-hint">{{ lb.reason }}</p>{% endif %}
   <form id="labels-form" class="labels-form" method="post" action="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas"
         hx-post="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas" hx-target="#labels-block" hx-swap="outerHTML"
         hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }"
         {% if not editing %}hidden{% endif %}>
     {% if error %}<div class="callout callout-error" role="alert">{{ error }}</div>{% endif %}
+    {% if lb and lb.reason %}<p class="labels-reason"><strong>Motivo de la clasificación:</strong> {{ lb.reason }}</p>{% endif %}
     <div class="field">
       <label for="lbl-category">Categoría</label>
       <select id="lbl-category" name="category">
