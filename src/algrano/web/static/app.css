@@ -465,5 +465,15 @@ main:focus { outline: none; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ---- label editor (tag chips) ---- */
+.tag-editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 6px 8px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-md); cursor: text; }
+.tag-editor:focus-within { border-color: var(--color-accent-primary); }
+.tag-editor-list { display: contents; }
+.chip-edit { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 4px 2px 10px; cursor: default; }
+.chip-remove { border: none; background: none; color: var(--text-muted); font: 500 14px/1 var(--font-body); padding: 2px 6px; border-radius: 999px; cursor: pointer; }
+.chip-remove:hover { color: var(--text-primary); }
+.chip-remove:focus-visible { outline: 2px solid var(--color-accent-primary); }
+.tag-editor input.tag-editor-input { flex: 1 1 120px; width: auto; min-width: 120px; padding: 4px; border: none; background: transparent; }
+
 /* ---- press feedback (after hover rules so :active wins) ---- */
 .btn:active, .btn-primary:active, .chip:active, .chip-ts:active, .theme-toggle:active { transform: scale(0.97); }

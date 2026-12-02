@@ -18,18 +18,13 @@
     {% if lb and lb.reason %}<p class="labels-reason"><strong>Motivo de la clasificación:</strong> {{ lb.reason }}</p>{% endif %}
     <div class="field">
       <label for="lbl-category">Categoría</label>
-      <select id="lbl-category" name="category">
-        {% for c in all_categories %}<option value="{{ c }}" {% if lb and lb.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-        {% if not all_categories %}<option value="">—</option>{% endif %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="lbl-new">Nueva categoría</label>
-      <input type="text" id="lbl-new" name="new_category" placeholder="Opcional: sustituye a la elegida arriba" autocomplete="off">
+      <input type="text" id="lbl-category" name="category" list="lbl-cats" value="{% if lb and lb.category %}{{ lb.category }}{% endif %}" placeholder="Elige una existente o escribe una nueva" autocomplete="off">
+      <datalist id="lbl-cats">{% for c in all_categories %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+      <input type="hidden" name="new_category" value="">
     </div>
     <div class="field">
       <label for="lbl-tags">Etiquetas</label>
-      <input type="text" id="lbl-tags" name="tags" value="{% if lb %}{{ lb.tags|join(', ') }}{% endif %}" placeholder="separadas por comas" autocomplete="off">
+      <input type="text" id="lbl-tags" name="tags" data-tag-input value="{% if lb %}{{ lb.tags|join(', ') }}{% endif %}" placeholder="separadas por comas" autocomplete="off">
     </div>
     <button class="btn btn-primary" type="submit">Guardar</button>
   </form>

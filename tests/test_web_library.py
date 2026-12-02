@@ -416,6 +416,13 @@ def test_post_labels_cross_origin_rejected(labeled):
     assert resp.status_code == 403
 
 
+def test_labels_form_uses_datalist_and_tag_input(labeled):
+    html = labeled.get("/c/demo/video-uno").text
+    assert 'name="category"' in html and 'list="lbl-cats"' in html and '<datalist id="lbl-cats">' in html
+    assert 'name="new_category" value=""' in html and "<select id=\"lbl-category\"" not in html
+    assert "data-tag-input" in html and 'name="tags"' in html and "/static/labels.js" in html
+
+
 def test_relabel_buttons_on_pages(labeled):
     video = labeled.get("/c/demo/video-legacy").text
     assert 'action="/trabajos/reclasificar"' in video
