@@ -5,6 +5,8 @@ output/<canal-slug>/<video-slug>.md                 Markdown visible
 output/<canal-slug>/_indice.md                      índice (fase 2)
 output/<canal-slug>/.algrano/canal.json
     {"channel_id", "name", "slug", "videos": {video_id: video_slug}}
+output/.algrano/taxonomy.json                       taxonomía global de categorías
+output/<canal-slug>/.algrano/<video-slug>/labels.json  categoría y etiquetas del vídeo
 output/<canal-slug>/.algrano/catalog.json           catálogo (fase 2)
 output/<canal-slug>/.algrano/<video-slug>/video.json  VideoMeta.to_dict() + {"slug": ...}
 output/<canal-slug>/.algrano/<video-slug>/<lang>-<origin>/subtitles.json3
@@ -70,6 +72,14 @@ def index_path(channel_dir: Path) -> Path:
     return channel_dir / "_indice.md"
 
 
+def labels_path(video_dir: Path) -> Path:
+    return video_dir / "labels.json"
+
+
+def taxonomy_path(root: Path) -> Path:
+    return root / ".algrano" / "taxonomy.json"
+
+
 def subtitles_path(track_dir: Path) -> Path:
     return track_dir / "subtitles.json3"
 
@@ -96,6 +106,8 @@ class Store:
             return []
         found = []
         for child in sorted(self.root.iterdir()):
+            if child.name.startswith("."):  # p. ej. output/.algrano (taxonomía global)
+                continue
             meta = read_json(channel_meta_path(child)) if child.is_dir() else None
             if isinstance(meta, dict):
                 found.append((child, meta))
@@ -155,6 +167,20 @@ class Store:
         """Escribe video.json."""
         data = {**meta.to_dict(), "slug": video_slug}
         write_json(self.video_dir(channel_dir, video_slug) / "video.json", data)
+
+    def summary_tracks(self, channel_dir: Path, video_slug: str) -> list[tuple[str, float]]:
+        """(clave de pista, mtime del summary.json) de cada pista con resumen, la más reciente
+        primero."""
+        vdir = self.video_dir(channel_dir, video_slug)
+        if not vdir.is_dir():
+            return []
+        found = []
+        for child in vdir.iterdir():
+            path = summary_json_path(child)
+            if child.is_dir() and path.is_file():
+                found.append((child.name, path.stat().st_mtime))
+        found.sort(key=lambda t: (-t[1], t[0]))
+        return found
 
     def find_video(self, video_id: str) -> tuple[Path, str] | None:
         """Busca video_id en todos los canal.json; devuelve (channel_dir, video_slug) o None."""

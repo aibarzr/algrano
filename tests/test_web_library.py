@@ -235,3 +235,182 @@ def test_traversal_functions(client):
     store = Store(client.app.state.output)
     assert library.channel_videos(store, "../demo") is None
     assert library.video_detail(store, "demo", "../demo") is None
+
+
+# ---- categorías y etiquetas ----
+
+LOCAL = {"Host": "localhost:8765", "Origin": "http://localhost:8765"}
+
+
+@pytest.fixture
+def labeled(client):
+    from algrano.labels import write_labels
+    from algrano.models import Labels
+
+    store = Store(client.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    write_labels(store, cdir, "video-uno", Labels("Tecnología", ["python", "ia"], "auto"))
+    write_labels(store, cdir, "video-dos", Labels("Tecnología", ["python"], "auto"))
+    write_labels(
+        store,
+        cdir,
+        "video-legacy",
+        Labels("Cocina", ["pasta", "ia", "a", "b"], "manual", channel_fit="excepcion"),
+    )
+    return client
+
+
+def _rows(store):
+    return {r["slug"]: r for r in library.channel_videos(store, "demo")["videos"]}
+
+
+def test_rows_have_labels_from_labels_json(labeled):
+    row = _rows(Store(labeled.app.state.output))["video-uno"]
+    assert row["category"] == "Tecnología" and row["tags"] == ["python", "ia"]
+    legacy = _rows(Store(labeled.app.state.output))["video-legacy"]
+    assert legacy["tags_shown"] == ["pasta", "ia", "a"]
+    assert _rows(Store(labeled.app.state.output))["suelto"]["category"] is None
+
+
+def test_rows_prefer_catalog(labeled):
+    store = Store(labeled.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    from algrano.storage import read_json
+
+    cat = read_json(catalog_path(cdir))
+    cat["videos"]["aaaaaaaaaaa"].update({"category": "Otra", "tags": ["x"]})
+    write_json(catalog_path(cdir), cat)
+    row = _rows(store)["video-uno"]
+    assert row["category"] == "Otra" and row["tags"] == ["x"]
+
+
+def test_list_categories_and_tags(labeled):
+    store = Store(labeled.app.state.output)
+    cats = library.list_categories(store)
+    assert [(c["name"], c["slug"], c["count"]) for c in cats] == [
+        ("Tecnología", "tecnologia", 2),
+        ("Cocina", "cocina", 1),
+    ]
+    tags = library.list_tags(store)
+    assert tags[0] == {"tag": "ia", "count": 2} or tags[0] == {"tag": "python", "count": 2}
+    assert {t["tag"]: t["count"] for t in tags}["pasta"] == 1
+    assert len(library.list_tags(store, 2)) == 2
+
+
+def test_videos_by_and_search(labeled):
+    store = Store(labeled.app.state.output)
+    assert {r["slug"] for r in library.videos_by(store, category="tecnologia")} == {
+        "video-uno",
+        "video-dos",
+    }
+    assert {r["slug"] for r in library.videos_by(store, category="Tecnología", tag="ia")} == {
+        "video-uno"
+    }
+    assert library.videos_by(store, tag="nope") == []
+    assert library.videos_by(store, tag="pasta")[0]["channel_slug"] == "demo"
+    assert {r["slug"] for r in library.search(store, "PASTA")} == {"video-legacy"}
+    assert {r["slug"] for r in library.search(store, "tecnologia")} == {"video-uno", "video-dos"}
+
+
+def test_video_detail_labels(labeled):
+    d = library.video_detail(Store(labeled.app.state.output), "demo", "video-legacy")
+    assert d["labels"]["category"] == "Cocina" and d["labels"]["source"] == "manual"
+    d = library.video_detail(Store(labeled.app.state.output), "demo", "suelto")
+    assert d["labels"] is None
+
+
+def test_home_filters(labeled):
+    html = labeled.get("/?categoria=cocina").text
+    results = html.split("Resultados")[1].split("lib-list")[0]
+    assert "/c/demo/video-legacy" in results and "/c/demo/video-uno" not in results
+    assert "Quitar filtros" in html and 'href="/t/pasta"' in html
+    html = labeled.get("/?tag=python&q=dos").text
+    results = html.split("Resultados")[1].split("lib-list")[0]
+    assert "video-dos" in results and "video-uno" not in results
+    assert "/?categoria=tecnologia" in labeled.get("/").text
+
+
+def test_filter_pages(labeled):
+    html = labeled.get("/categoria/tecnologia").text
+    assert "Tecnología" in html and "/c/demo/video-uno" in html
+    assert labeled.get("/categoria/inexistente").status_code == 404
+    html = labeled.get("/t/pasta").text
+    assert "#pasta" in html and "/c/demo/video-legacy" in html
+    assert "No hay vídeos" in labeled.get("/t/nada").text
+
+
+def test_video_page_chips_and_form(labeled):
+    html = labeled.get("/c/demo/video-legacy").text
+    assert 'href="/categoria/cocina"' in html and 'href="/t/pasta"' in html
+    assert ">manual<" in html and "/etiquetas" in html
+    assert "Sin clasificar" in labeled.get("/c/demo/suelto").text
+
+
+def test_channel_page_labels_and_pivot(labeled):
+    html = labeled.get("/c/demo").text
+    assert "categoria/tecnologia" in html and "#pasta" in html
+    assert "Posible cambio" not in html  # 1 excepción: por debajo del umbral
+
+
+def test_channel_pivot_notice(labeled, monkeypatch):
+    from algrano import labels as labels_mod
+
+    monkeypatch.setattr(
+        labels_mod,
+        "channel_profile",
+        lambda *a, **k: labels_mod.ChannelProfile(
+            dominant="Tecnología", share=3, n=5, pivot={"category": "Cocina", "count": 3}
+        ),
+    )
+    html = labeled.get("/c/demo").text
+    assert "Posible cambio de temática" in html and "Cocina" in html
+
+
+def test_post_labels_htmx(labeled):
+    import json
+
+    resp = labeled.post(
+        "/c/demo/video-uno/etiquetas",
+        data={"category": "Cocina", "new_category": "", "tags": "Pasta, #Receta"},
+        headers={**LOCAL, "HX-Request": "true"},
+    )
+    assert resp.status_code == 200
+    assert 'id="labels-block"' in resp.text and "#pasta" in resp.text
+    store = Store(labeled.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    data = json.loads((store.video_dir(cdir, "video-uno") / "labels.json").read_text("utf-8"))
+    assert data["category"] == "Cocina" and data["source"] == "manual"
+    assert "pasta" in data["tags"] and "receta" in data["tags"]
+
+
+def test_post_labels_new_category_redirect(labeled):
+    resp = labeled.post(
+        "/c/demo/video-uno/etiquetas",
+        data={"category": "Cocina", "new_category": "Viajes", "tags": ""},
+        headers=LOCAL,
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303 and resp.headers["location"] == "/c/demo/video-uno"
+    assert "Viajes" in {c["name"] for c in library.list_categories(Store(labeled.app.state.output))}
+
+
+def test_post_labels_errors(labeled):
+    bad = labeled.post(
+        "/c/demo/video-uno/etiquetas",
+        data={"category": "", "new_category": "  ", "tags": "x"},
+        headers={**LOCAL, "HX-Request": "true"},
+    )
+    assert bad.status_code == 400 and "no puede estar vacía" in bad.text
+    missing = labeled.post(
+        "/c/demo/nope/etiquetas", data={"category": "A", "tags": ""}, headers=LOCAL
+    )
+    assert missing.status_code == 404
+
+
+def test_post_labels_cross_origin_rejected(labeled):
+    resp = labeled.post(
+        "/c/demo/video-uno/etiquetas",
+        data={"category": "Hack", "tags": ""},
+        headers={"Host": "localhost:8765", "Origin": "http://evil.example"},
+    )
+    assert resp.status_code == 403

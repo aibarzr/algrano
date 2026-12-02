@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from algrano.config import HarnessSettings, Settings, load_settings
+from algrano.config import HarnessSettings, LabelSettings, Settings, load_settings
 from algrano.models import ConfigError
 
 
@@ -226,3 +226,46 @@ def test_non_numeric_timeout_env(tmp_path):
         load(tmp_path, env={"ALGRANO_TIMEOUT": "abc"})
     with pytest.raises(ConfigError, match="ALGRANO_CLAUDE_TIMEOUT"):
         load(tmp_path, env={"ALGRANO_CLAUDE_TIMEOUT": "abc"})
+
+
+def test_labels_defaults(tmp_path):
+    s = load(tmp_path)
+    assert s.labels == LabelSettings()
+    assert s.labels.enabled and s.labels.max_tags == 8
+
+
+def test_labels_table(tmp_path):
+    toml = (
+        '[labels]\nenabled = false\nmax_tags = 5\ncategories = ["Ciencia", "Economía"]\n'
+        '[labels.aliases]\nai = "ia"\n'
+    )
+    s = load(tmp_path, toml=toml)
+    assert s.labels == LabelSettings(False, 5, ("Ciencia", "Economía"), {"ai": "ia"})
+    assert s.override(model="m").labels == s.labels
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        "[labels]\nenabled = 1\n",
+        "[labels]\nmax_tags = 0\n",
+        "[labels]\nmax_tags = 21\n",
+        "[labels]\nmax_tags = true\n",
+        "[labels]\ncategories = [1]\n",
+        '[labels]\ncategories = "x"\n',
+        "[labels.aliases]\na = 1\n",
+        "[labels]\nfoo = 1\n",
+        "labels = 3\n",
+    ],
+)
+def test_labels_invalid(tmp_path, toml):
+    with pytest.raises(ConfigError):
+        load(tmp_path, toml=toml)
+
+
+def test_labels_enabled_env(tmp_path):
+    assert load(tmp_path, env={"ALGRANO_LABELS_ENABLED": "0"}).labels.enabled is False
+    toml = "[labels]\nenabled = false\n"
+    assert load(tmp_path, env={"ALGRANO_LABELS_ENABLED": "true"}, toml=toml).labels.enabled
+    with pytest.raises(ConfigError):
+        load(tmp_path, env={"ALGRANO_LABELS_ENABLED": "quizá"})

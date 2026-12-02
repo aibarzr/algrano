@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from algrano import storage
 from algrano.index import render_index, write_index
+from algrano.labels import ChannelProfile
 
 
 def _video(video_id: str, **overrides) -> dict:
@@ -85,12 +86,13 @@ def test_full_output_with_mixed_statuses():
         "\n"
         "## Sin resumen\n"
         "\n"
-        "| Vídeo | Fecha | Estado | Motivo |\n"
-        "|---|---|---|---|\n"
-        "| [Pendiente](https://www.youtube.com/watch?v=c) | 2024-02-01 | pendiente |  |\n"
+        "| Vídeo | Fecha | Estado | Categoría | Motivo |\n"
+        "|---|---|---|---|---|\n"
+        "| [Pendiente](https://www.youtube.com/watch?v=c) | 2024-02-01 | pendiente |  |  |\n"
         "| [Sin subs](https://www.youtube.com/watch?v=d) | 2023-01-01 "
-        "| sin subtítulos | sin pistas |\n"
-        "| [Roto](https://www.youtube.com/watch?v=e) | fecha desconocida | fallido | HTTP 429 |\n"
+        "| sin subtítulos |  | sin pistas |\n"
+        "| [Roto](https://www.youtube.com/watch?v=e) | fecha desconocida "
+        "| fallido |  | HTTP 429 |\n"
     )
     assert render_index("Canal", catalog) == expected
 
@@ -182,7 +184,7 @@ def test_escapes_pipes_newlines_and_brackets():
     )
     assert (
         "| [Título \\[raro\\] en dos líneas](https://www.youtube.com/watch?v=b) | "
-        "fecha desconocida | fallido | error \\| código motivo |\n"
+        "fecha desconocida | fallido |  | error \\| código motivo |\n"
     ) in text
 
 
@@ -218,3 +220,30 @@ def test_write_index_writes_channel_index_and_returns_path(tmp_path):
     assert path == storage.index_path(channel_dir)
     assert path.read_text(encoding="utf-8") == render_index("Canal", catalog)
     assert sorted(p.name for p in channel_dir.iterdir()) == ["_indice.md"]
+
+
+def test_category_column_and_profile_lines():
+    catalog = _catalog(
+        [
+            _video("a", category="Tecnología"),
+            _video("b"),
+            _video("c", status="summarized", summary_file="c.md", category="Ciencia"),
+        ]
+    )
+    profile = ChannelProfile(
+        dominant="Tecnología", share=7, n=10, pivot={"category": "Cocina", "count": 3}
+    )
+    text = render_index("Canal", catalog, profile)
+    assert "| Vídeo | Fecha | Estado | Categoría | Motivo |" in text
+    assert "| pendiente | Tecnología |  |" in text
+    assert "| pendiente |  |  |" in text
+    assert "Temática habitual: Tecnología (7 de 10)" in text
+    assert "Posible cambio de temática: últimos vídeos sobre Cocina" in text
+    assert "Ciencia" in text
+
+
+def test_no_profile_no_lines():
+    text = render_index("Canal", _catalog([_video("a")]))
+    assert "Temática habitual" not in text
+    text = render_index("Canal", _catalog([_video("a")]), ChannelProfile())
+    assert "Temática habitual" not in text and "Posible cambio" not in text

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/label_chips.html" import row_labels %}
 {% block title %}{{ channel.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / CANAL</p>
@@ -10,6 +11,17 @@
   {% if channel.updated_at %}· ACTUALIZADO {{ channel.updated_at[:10] }}{% endif %}
   {% if channel.url %}· <a href="{{ channel.url }}" rel="noopener" target="_blank">YOUTUBE {{ icon("external-link", 12) }}</a>{% endif %}
 </p>
+
+{% if profile and profile.dominant %}
+<p class="lib-habitual"><span class="eyebrow">TEMÁTICA HABITUAL</span>
+  <a class="chip chip-cat" href="/categoria/{{ dominant_slug }}">{{ profile.dominant }}</a>
+  {% if profile.n %}<span class="num">{{ profile.share }}/{{ profile.n }} VÍDEOS RECIENTES</span>{% endif %}
+  {% if profile.pinned %}<span class="badge">fijada</span>{% endif %}
+</p>
+{% endif %}
+{% if profile and profile.pivot %}
+<div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/categoria/{{ pivot_slug }}">{{ profile.pivot.category }}</a>.</div>
+{% endif %}
 
 {% if channel.url %}
 <div class="lib-actions">
@@ -48,6 +60,7 @@
       <td class="lib-title">
         {% if v.has_page %}<a href="/c/{{ channel.slug }}/{{ v.slug }}">{{ v.title }}</a>
         {% else %}{{ v.title }}{% endif %}
+        {{ row_labels(v) }}
         {% if v.central_idea %}<div class="lib-idea">{{ v.central_idea }}</div>{% endif %}
         {% if v.reason %}<div class="field-hint">{{ v.reason }}</div>{% endif %}
       </td>

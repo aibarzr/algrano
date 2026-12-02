@@ -10,8 +10,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from algrano import labels as labels_mod
+from algrano.labels import ChannelProfile
 from algrano.models import Summary, Transcript
 from algrano.render import format_timestamp, point_links
+from algrano.slugs import slugify
 from algrano.storage import (
     Store,
     catalog_path,
@@ -31,6 +34,15 @@ STATUS_LABELS = {
 
 
 READ_WPM = 230
+MAX_ROW_TAGS = 3
+
+
+def category_slug(name: str) -> str:
+    return slugify(name, "categoria")
+
+
+def _tag_key(tag: str) -> str:
+    return slugify(tag, "etiqueta")
 
 
 def _short_duration(seconds: int | None) -> str | None:
@@ -87,6 +99,23 @@ def _channel_url(meta: dict, catalog: dict) -> str | None:
     return None
 
 
+def _fill_labels(store: Store, directory: Path, row: dict) -> None:
+    """Categoría y etiquetas de la fila: del catálogo o, si faltan, de labels.json."""
+    category = row.get("category")
+    tags = row.get("tags")
+    category = category if isinstance(category, str) and category else None
+    tags = [t for t in tags if isinstance(t, str)] if isinstance(tags, list) else None
+    if (category is None or tags is None) and row.get("slug"):
+        stored = labels_mod.read_labels(store, directory, row["slug"])
+        if stored is not None:
+            category = category or stored.category
+            tags = tags if tags is not None else stored.tags
+    row["category"] = category
+    row["tags"] = tags or []
+    row["category_slug"] = category_slug(category) if category else None
+    row["tags_shown"] = row["tags"][:MAX_ROW_TAGS]
+
+
 def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
     """Canal con sus vídeos (catálogo + procesados sueltos), por fecha desc."""
     found = _find_channel(store, slug)
@@ -112,6 +141,8 @@ def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
             "status": item.get("status") if item.get("status") in STATUSES else "pending",
             "reason": item.get("reason"),
             "central_idea": item.get("central_idea"),
+            "category": item.get("category"),
+            "tags": item.get("tags"),
         }
     for video_id, vslug in registered.items():
         if video_id in rows:
@@ -127,10 +158,13 @@ def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
             "status": "summarized" if visible else "pending",
             "reason": None,
             "central_idea": None,
+            "category": None,
+            "tags": None,
         }
     videos = sorted(rows.values(), key=_sort_key)
     for row in videos:
         row["date_label"] = format_date(row["upload_date"])
+        _fill_labels(store, directory, row)
         # Solo se enlaza a la página de vídeo si hay resumen que mostrar.
         row["has_page"] = bool(
             row["slug"]
@@ -163,16 +197,7 @@ def list_channels(store: Store) -> list[dict[str, Any]]:
 
 def _tracks(store: Store, channel_dir: Path, video_slug: str) -> list[tuple[str, float]]:
     """(clave, mtime del summary.json) de cada pista con resumen, la más reciente primero."""
-    found = []
-    vdir = store.video_dir(channel_dir, video_slug)
-    if not vdir.is_dir():
-        return []
-    for child in vdir.iterdir():
-        path = summary_json_path(child)
-        if child.is_dir() and path.is_file():
-            found.append((child.name, path.stat().st_mtime))
-    found.sort(key=lambda t: (-t[1], t[0]))
-    return found
+    return store.summary_tracks(channel_dir, video_slug)
 
 
 def video_detail(
@@ -217,7 +242,21 @@ def video_detail(
         len(p.text.split()) for p in (*summary.overview, *summary.key_points, *summary.examples)
     )
     duration = info["duration"] if isinstance(info.get("duration"), int) else None
+    stored = labels_mod.read_labels(store, directory, video_slug)
+    label_data = (
+        {
+            "category": stored.category,
+            "category_slug": category_slug(stored.category) if stored.category else None,
+            "tags": stored.tags,
+            "source": stored.source,
+            "channel_fit": stored.channel_fit,
+            "reason": stored.reason,
+        }
+        if stored is not None and (stored.category or stored.tags)
+        else None
+    )
     return {
+        "labels": label_data,
         "channel_slug": directory.name,
         "channel_name": meta.get("name") or directory.name,
         "slug": video_slug,
@@ -292,12 +331,65 @@ def search(store: Store, q: str, limit: int = 50) -> list[dict[str, Any]]:
     if not needle:
         return []
     hits = []
-    for channel in list_channels(store):
-        data = channel_videos(store, channel["slug"])
-        for row in data["videos"] if data else []:
-            if needle in _norm(row["title"]):
-                hits.append(
-                    {**row, "channel_slug": channel["slug"], "channel_name": channel["name"]}
-                )
+    for row in _all_rows(store):
+        haystack = [row["title"], row.get("category") or "", *row.get("tags", [])]
+        if any(needle in _norm(text) for text in haystack):
+            hits.append(row)
     hits.sort(key=_sort_key)
     return hits[:limit]
+
+
+def _all_rows(store: Store) -> list[dict[str, Any]]:
+    rows = []
+    for directory, _ in store.channels():
+        data = channel_videos(store, directory.name)
+        for row in data["videos"] if data else []:
+            rows.append({**row, "channel_slug": data["slug"], "channel_name": data["name"]})
+    return rows
+
+
+def list_categories(store: Store) -> list[dict[str, Any]]:
+    """Categorías con vídeos: [{name, slug, count}] por recuento desc y nombre."""
+    out = [
+        {"name": name, "slug": category_slug(name), "count": count}
+        for name, count in labels_mod.category_counts(store).items()
+    ]
+    out.sort(key=lambda c: (-c["count"], c["name"].lower()))
+    return out
+
+
+def list_tags(store: Store, limit: int | None = None) -> list[dict[str, Any]]:
+    """Etiquetas con recuento: [{tag, count}] por recuento desc."""
+    vocab = labels_mod.tag_vocabulary(store, limit if limit is not None else 10**6)
+    return [{"tag": tag, "count": count} for tag, count in vocab]
+
+
+def videos_by(
+    store: Store, category: str | None = None, tag: str | None = None, limit: int | None = None
+) -> list[dict[str, Any]]:
+    """Vídeos de todos los canales filtrados por categoría (por slug) y/o etiqueta."""
+    wanted_cat = category_slug(category) if category and category.strip() else None
+    wanted_tag = _tag_key(tag) if tag and tag.strip() else None
+    out = []
+    for row in _all_rows(store):
+        if wanted_cat and row["category_slug"] != wanted_cat:
+            continue
+        if wanted_tag and wanted_tag not in {_tag_key(t) for t in row["tags"]}:
+            continue
+        out.append(row)
+    out.sort(key=_sort_key)
+    return out[:limit] if limit else out
+
+
+def category_name(store: Store, slug: str) -> str | None:
+    for item in list_categories(store):
+        if item["slug"] == category_slug(slug):
+            return item["name"]
+    return None
+
+
+def channel_profile(store: Store, slug: str) -> ChannelProfile | None:
+    found = _find_channel(store, slug)
+    if found is None:
+        return None
+    return labels_mod.channel_profile(store, found[0])

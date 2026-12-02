@@ -1,0 +1,26 @@
+{% from "partials/icons.html" import icon %}
+{#- Panel de categorías y etiquetas: filtros de la biblioteca. Contexto: categories, tags, categoria, tag, q. -#}
+{% if categories or tags %}
+<section class="card label-panel" aria-label="Categorías y etiquetas">
+  <div class="spread label-panel-head">
+    <h3>{{ icon("tag", 16) }} Categorías y etiquetas</h3>
+    {% if categoria or tag %}<a class="btn" href="/{% if q %}?q={{ q|urlencode }}{% endif %}">{{ icon("x", 16) }} Quitar filtros</a>{% endif %}
+  </div>
+  {% if categories %}
+  <p class="eyebrow">CATEGORÍAS</p>
+  <nav class="chips" aria-label="Filtrar por categoría">
+    {% for c in categories %}
+    <a class="chip{% if categoria == c.slug %} active{% endif %}" href="/?categoria={{ c.slug }}{% if tag %}&amp;tag={{ tag|urlencode }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if categoria == c.slug %} aria-current="true"{% endif %}>{{ c.name }} <span class="num">{{ c.count }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% if tags %}
+  <p class="eyebrow">ETIQUETAS</p>
+  <nav class="chips chips-tags" aria-label="Filtrar por etiqueta">
+    {% for t in tags %}
+    <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="/?tag={{ t.tag|urlencode }}{% if categoria %}&amp;categoria={{ categoria }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
+{% endif %}

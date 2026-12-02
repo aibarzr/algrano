@@ -1,40 +1,105 @@
-"""Biblioteca de resúmenes: canales, vídeos y búsqueda."""
+"""Biblioteca de resúmenes: canales, vídeos, búsqueda y etiquetas."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from urllib.parse import parse_qs
 
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse
+
+from algrano import labels as labels_mod
+from algrano.config import LabelSettings
+from algrano.models import ConfigError
 from algrano.storage import Store
 from algrano.web import library
 
 router = APIRouter()
+
+TAG_PANEL_LIMIT = 30
 
 
 def _store(request: Request) -> Store:
     return Store(request.app.state.output)
 
 
-def _render(request: Request, name: str, context: dict):
+def _render(request: Request, name: str, context: dict, status_code: int = 200):
     return request.app.state.templates.TemplateResponse(
-        request, name, {"active": "library", "statuses": library.STATUS_LABELS, **context}
+        request,
+        name,
+        {"active": "library", "statuses": library.STATUS_LABELS, **context},
+        status_code=status_code,
     )
 
 
+def _label_settings(request: Request) -> LabelSettings:
+    from algrano.cli import resolve_settings
+
+    try:
+        return resolve_settings(request.app.state.config_path).labels
+    except ConfigError:
+        return LabelSettings()
+
+
+def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
+    return {
+        "categories": library.list_categories(store),
+        "tags": library.list_tags(store, TAG_PANEL_LIMIT),
+        "categoria": library.category_slug(categoria) if categoria.strip() else "",
+        "categoria_name": library.category_name(store, categoria) if categoria.strip() else None,
+        "tag": tag.strip(),
+    }
+
+
 @router.get("/")
-def library_home(request: Request, q: str = ""):
+def library_home(request: Request, q: str = "", categoria: str = "", tag: str = ""):
     store = _store(request)
+    filtered = bool(categoria.strip() or tag.strip())
+    if filtered:
+        results = library.videos_by(store, categoria, tag)
+        if q.strip():
+            needle = library._norm(q.strip())
+            results = [r for r in results if needle in library._norm(r["title"])]
+    else:
+        results = library.search(store, q) if q.strip() else []
     ctx = {
         "channels": library.list_channels(store),
         "recent": library.recent_summaries(store, 8),
         "q": q,
-        "results": library.search(store, q) if q.strip() else [],
+        "filtered": filtered,
+        "results": results,
+        **_filters_ctx(store, categoria, tag),
     }
     return _render(request, "library.html", ctx)
 
 
+@router.get("/categoria/{slug}")
+def category_page(request: Request, slug: str):
+    store = _store(request)
+    name = library.category_name(store, slug)
+    if name is None:
+        raise HTTPException(404, "Categoría no encontrada")
+    return _filter_page(request, categoria=slug, tag="", heading=name)
+
+
+@router.get("/t/{tag}")
+def tag_page(request: Request, tag: str):
+    return _filter_page(request, categoria="", tag=tag, heading=f"#{tag}")
+
+
+def _filter_page(request: Request, categoria: str, tag: str, heading: str):
+    store = _store(request)
+    ctx = {
+        "heading": heading,
+        "results": library.videos_by(store, categoria, tag),
+        **_filters_ctx(store, categoria, tag),
+    }
+    return _render(request, "filter.html", ctx)
+
+
 @router.get("/c/{canal}")
 def channel_page(request: Request, canal: str, estado: str = ""):
-    data = library.channel_videos(_store(request), canal)
+    store = _store(request)
+    data = library.channel_videos(store, canal)
     if data is None:
         raise HTTPException(404, "Canal no encontrado")
     videos = data["videos"]
@@ -42,12 +107,75 @@ def channel_page(request: Request, canal: str, estado: str = ""):
         videos = [v for v in videos if v["status"] == estado]
     else:
         estado = ""
-    return _render(request, "channel.html", {"channel": data, "videos": videos, "estado": estado})
+    profile = library.channel_profile(store, canal)
+    return _render(
+        request,
+        "channel.html",
+        {
+            "channel": data,
+            "videos": videos,
+            "estado": estado,
+            "profile": profile,
+            "dominant_slug": library.category_slug(profile.dominant)
+            if profile and profile.dominant
+            else None,
+            "pivot_slug": library.category_slug(profile.pivot["category"])
+            if profile and profile.pivot
+            else None,
+        },
+    )
 
 
 @router.get("/c/{canal}/{video}")
 def video_page(request: Request, canal: str, video: str, pista: str | None = None):
-    data = library.video_detail(_store(request), canal, video, pista)
+    store = _store(request)
+    data = library.video_detail(store, canal, video, pista)
     if data is None:
         raise HTTPException(404, "Vídeo no encontrado")
-    return _render(request, "video.html", {"v": data})
+    return _render(
+        request,
+        "video.html",
+        {"v": data, "all_categories": [c["name"] for c in library.list_categories(store)]},
+    )
+
+
+def _split_tags(raw: str) -> list[str]:
+    return [t.strip().lstrip("#") for t in raw.split(",") if t.strip().lstrip("#")]
+
+
+@router.post("/c/{canal}/{video}/etiquetas")
+async def edit_labels(request: Request, canal: str, video: str):
+    raw = parse_qs((await request.body()).decode("utf-8", "replace"), keep_blank_values=True)
+    form = {k: v[-1] for k, v in raw.items()}
+    category, new_category, tags = (
+        form.get("category", ""),
+        form.get("new_category", ""),
+        form.get("tags", ""),
+    )
+    store = _store(request)
+    data = library.video_detail(store, canal, video)
+    if data is None:
+        raise HTTPException(404, "Vídeo no encontrado")
+    channel_dir = library._find_channel(store, canal)[0]  # type: ignore[index]
+    chosen = new_category.strip() or category.strip()
+    error = None
+    try:
+        labels_mod.set_manual_labels(
+            store, _label_settings(request), channel_dir, video, chosen, _split_tags(tags)
+        )
+    except ValueError as exc:
+        error = str(exc)
+    htmx = request.headers.get("hx-request") == "true"
+    if error is None and not htmx:
+        return RedirectResponse(f"/c/{canal}/{video}", status_code=303)
+    data = library.video_detail(store, canal, video)
+    ctx = {
+        "v": data,
+        "all_categories": [c["name"] for c in library.list_categories(store)],
+        "error": error,
+        "editing": error is not None,
+    }
+    if not htmx:
+        return _render(request, "video.html", ctx, status_code=400)
+    resp = _render(request, "partials/labels_block.html", ctx, status_code=400 if error else 200)
+    return resp

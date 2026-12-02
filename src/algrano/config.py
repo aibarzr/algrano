@@ -24,6 +24,14 @@ _HARNESS_KEYS: dict[str, Any] = {
     "bin": str,
 }
 _TOP_KEYS: dict[str, Any] = {"harness": str, "timeout": _NUMBER}
+_LABEL_KEYS: dict[str, Any] = {
+    "enabled": bool,
+    "max_tags": int,
+    "categories": list,
+    "aliases": dict,
+}
+MAX_TAGS_LIMIT = 20
+LABELS_ENABLED_VAR = "ALGRANO_LABELS_ENABLED"
 # Alias heredados (solo Codex): variable obsoleta -> variable actual.
 _LEGACY_ENV = {
     "ALGRANO_MODEL": "ALGRANO_CODEX_MODEL",
@@ -37,6 +45,16 @@ class HarnessSettings:
     reasoning_effort: str | None = None
     timeout: float | None = None
     bin: str | None = None
+
+
+@dataclass(frozen=True)
+class LabelSettings:
+    """Clasificación por categorías y etiquetas (tabla [labels])."""
+
+    enabled: bool = True
+    max_tags: int = 8
+    categories: tuple[str, ...] = ()  # categorías semilla
+    aliases: Mapping[str, str] = field(default_factory=dict)  # etiqueta -> etiqueta canónica
 
 
 @dataclass(frozen=True)
@@ -60,6 +78,7 @@ class Settings:
     # Origen de cada valor: ("", clave) para claves globales, (harness, clave) para tablas.
     # Los valores por defecto no tienen entrada.
     origins: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    labels: LabelSettings = field(default_factory=LabelSettings)
 
     def table(self, name: str | None = None) -> HarnessSettings:
         return self.harnesses.get(name or self.harness, HarnessSettings())
@@ -131,8 +150,11 @@ def load_settings(
 
     toml_path = config_path or default_config
     data = _read_toml(toml_path, required=config_path is not None)
+    labels_raw: dict[str, Any] = {}
     for key, value in data.items():
-        if key in HARNESSES:
+        if key == "labels":
+            labels_raw = value
+        elif key in HARNESSES:
             for k, v in value.items():
                 tables[key][k] = v
                 origins[(key, k)] = f"{toml_path} ([{key}])"
@@ -150,6 +172,8 @@ def load_settings(
         for var in _env_vars():
             if source.get(var, "") != "":
                 _apply_env(var, source[var], source, label, top, tables, origins, var)
+
+    labels = _build_labels(labels_raw, env, dotenv)
 
     harness = top.get("harness", DEFAULT_HARNESS)
     if harness not in HARNESSES:
@@ -173,7 +197,51 @@ def load_settings(
                 f"timeout debe ser mayor que 0 (valor {t:g}) en {origins[(name, 'timeout')]}."
             )
         harnesses[name] = HarnessSettings(**values)
-    return Settings(harness, timeout, harnesses, tuple(warnings), origins)
+    return Settings(harness, timeout, harnesses, tuple(warnings), origins, labels)
+
+
+def _build_labels(
+    raw: dict[str, Any], env: Mapping[str, str], dotenv: Mapping[str, str]
+) -> LabelSettings:
+    enabled = raw.get("enabled", True)
+    for source, label in ((dotenv, ".env"), (env, "variable")):
+        text = source.get(LABELS_ENABLED_VAR, "").strip().lower()
+        if text == "":
+            continue
+        if text in ("true", "1"):
+            enabled = True
+        elif text in ("false", "0"):
+            enabled = False
+        else:
+            raise ConfigError(
+                f"{LABELS_ENABLED_VAR} debe ser true/false/1/0 (valor {text!r}) en {label}."
+            )
+    return LabelSettings(
+        enabled=enabled,
+        max_tags=raw.get("max_tags", LabelSettings.max_tags),
+        categories=tuple(raw.get("categories", ())),
+        aliases=dict(raw.get("aliases", {})),
+    )
+
+
+def _check_labels(table: dict[str, Any], path: Path) -> dict[str, Any]:
+    where = f"[labels] de {path}"
+    for k, v in table.items():
+        if k == "enabled":
+            if not isinstance(v, bool):
+                raise ConfigError(f"Tipo inválido para 'enabled' en {where}.")
+        else:
+            _check_key(k, v, _LABEL_KEYS, where)
+    max_tags = table.get("max_tags")
+    if max_tags is not None and not 1 <= max_tags <= MAX_TAGS_LIMIT:
+        raise ConfigError(f"max_tags debe estar entre 1 y {MAX_TAGS_LIMIT} en {where}.")
+    categories = table.get("categories", [])
+    if not all(isinstance(c, str) and c.strip() for c in categories):
+        raise ConfigError(f"categories debe ser una lista de textos no vacíos en {where}.")
+    aliases = table.get("aliases", {})
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in aliases.items()):
+        raise ConfigError(f"aliases debe ser una tabla de texto a texto en {where}.")
+    return dict(table)
 
 
 def _env_vars() -> list[str]:
@@ -226,7 +294,11 @@ def _read_toml(path: Path, *, required: bool) -> dict[str, Any]:
 
     result: dict[str, Any] = {}
     for key, value in data.items():
-        if key in HARNESSES:
+        if key == "labels":
+            if not isinstance(value, dict):
+                raise ConfigError(f"[labels] debe ser una tabla en {path}.")
+            result[key] = _check_labels(value, path)
+        elif key in HARNESSES:
             if not isinstance(value, dict):
                 raise ConfigError(f"[{key}] debe ser una tabla en {path}.")
             for k, v in value.items():

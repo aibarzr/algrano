@@ -19,6 +19,8 @@
   <span class="num">{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
 </div>
 
+{% include "partials/labels_block.html" %}
+
 <div class="row lib-header-actions">
   <a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">{{ icon("external-link", 16) }} Ver en YouTube</a>
   <button type="button" class="btn" id="regen-open">{{ icon("rotate-cw", 16) }} Regenerar</button>

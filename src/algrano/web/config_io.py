@@ -1,7 +1,8 @@
 """Lectura y escritura de algrano.toml desde la interfaz web.
 
-El serializador es mínimo: cubre el esquema plano de la configuración (claves de nivel superior
-y una tabla por harness). Los comentarios del archivo original no se conservan.
+El serializador es mínimo: cubre el esquema de la configuración (claves de nivel superior, una
+tabla por harness y la tabla [labels] con su subtabla aliases). Los comentarios del archivo
+original no se conservan.
 """
 
 from __future__ import annotations
@@ -56,9 +57,13 @@ def _quote(text: str) -> str:
 
 
 def _scalar(key: str, value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
     if isinstance(value, str):
         return _quote(value)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, list):
+        return "[" + ", ".join(_scalar(key, item) for item in value) + "]"
+    if not isinstance(value, (int, float)):
         raise ConfigError(f"Valor no soportado para {key!r}: {value!r}.")
     if isinstance(value, float) and not math.isfinite(value):
         raise ConfigError(f"Valor no finito para {key!r}: {value!r}.")
@@ -95,9 +100,23 @@ def dump_toml(data: dict[str, Any]) -> str:
             continue
         lines.append("")
         lines.append(f"[{name}]")
+        subtables = {}
         for key, value in items.items():
             _check_key(key)
-            lines.append(f"{key} = {_scalar(f'{name}.{key}', value)}")
+            if isinstance(value, dict):
+                subtables[key] = value
+            else:
+                lines.append(f"{key} = {_scalar(f'{name}.{key}', value)}")
+        for sub, subtable in subtables.items():
+            entries = {k: v for k, v in subtable.items() if not _is_empty(v)}
+            if not entries:
+                continue
+            lines.append("")
+            lines.append(f"[{name}.{sub}]")
+            for key, value in entries.items():
+                # Las claves de subtablas (alias de etiquetas) pueden llevar caracteres libres.
+                shown = key if _BARE_KEY.match(key) else _quote(key)
+                lines.append(f"{shown} = {_scalar(f'{name}.{sub}.{key}', value)}")
     return "\n".join(lines) + "\n"
 
 
@@ -107,6 +126,11 @@ def save_config(path: Path, data: dict[str, Any]) -> None:
     El texto se escribe primero en un temporal del mismo directorio y se valida con
     `load_settings`; si falla, el archivo original no se toca. Si existe, se copia a `.bak`.
     """
+    if "labels" not in data:
+        # El formulario de Ajustes no edita [labels]: se conserva la del archivo existente.
+        existing = read_config(path).get("labels")
+        if isinstance(existing, dict):
+            data = {**data, "labels": existing}
     text = dump_toml(data)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".check")

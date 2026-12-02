@@ -13,10 +13,13 @@ import yt_dlp
 from yt_dlp.utils import DownloadError, ExtractorError
 
 from algrano import pipeline
+from algrano.config import LabelSettings
 from algrano.harnesses import LLM
 from algrano.index import write_index
+from algrano.labels import channel_profile, label_video, read_labels
 from algrano.models import (
     AlgranoError,
+    Labels,
     NoSubtitlesError,
     ProviderUnavailableError,
     VideoError,
@@ -244,6 +247,19 @@ def _set(item: dict[str, Any], status: str, reason: str | None = None, **extra: 
         central_idea=extra.get("central_idea"),
         updated_at=_now(),
     )
+    if "category" in extra or "tags" in extra:
+        item["category"] = extra.get("category")
+        item["tags"] = list(extra.get("tags") or [])
+
+
+def _apply_labels(item: dict[str, Any], labels: Labels | None) -> bool:
+    """Copia categoría y etiquetas al catálogo; True si cambió algo."""
+    if labels is None:
+        return False
+    before = (item.get("category"), item.get("tags"))
+    item["category"] = labels.category
+    item["tags"] = list(labels.tags)
+    return before != (item["category"], item["tags"])
 
 
 # --------------------------------------------------------------------------- ejecución
@@ -257,6 +273,8 @@ def process_channel(
     llm: LLM,
     lang: str | None = None,
     refresh_summary: bool = False,
+    labels_settings: LabelSettings | None = None,
+    refresh_labels: bool = False,
     limit: int | None = None,
     log: Log = lambda _m: None,
     list_videos: Callable[[str], ChannelListing] = list_channel_videos,
@@ -282,7 +300,8 @@ def process_channel(
 
     def finish() -> Path:
         save()
-        return write_index(channel_dir, listing.channel_name, catalog)
+        profile = channel_profile(store, channel_dir)
+        return write_index(channel_dir, listing.channel_name, catalog, profile=profile)
 
     selected = select_entries(listing.entries, limit)
     log(f"{len(listing.entries)} vídeos en el canal; se procesarán {len(selected)}.")
@@ -301,7 +320,28 @@ def process_channel(
                 and not refresh_summary
             ):
                 log(f"{prefix} (resumen existente, se reutiliza)")
-                if _adopt_video_metadata(item, store, channel_dir, Path(summary_file).stem):
+                video_slug = Path(summary_file).stem
+                changed = _adopt_video_metadata(item, store, channel_dir, video_slug)
+                try:
+                    if labels_settings is not None and labels_settings.enabled:
+                        labels = label_video(
+                            store,
+                            labels_settings,
+                            channel_dir,
+                            video_slug,
+                            llm,
+                            refresh=refresh_labels,
+                            log=log,
+                        )
+                    else:
+                        labels = read_labels(store, channel_dir, video_slug)
+                except ProviderUnavailableError as exc:
+                    save()
+                    log(f"Proveedor no disponible; se detiene el lote: {exc}")
+                    result.stopped_by_provider = True
+                    break
+                changed = _apply_labels(item, labels) or changed
+                if changed:
                     save()
                 continue
             log(prefix)
@@ -313,6 +353,8 @@ def process_channel(
                     llm=llm,
                     lang=lang,
                     refresh_summary=refresh_summary,
+                    labels_settings=labels_settings,
+                    refresh_labels=refresh_labels,
                     log=log,
                 )
                 _set(
@@ -320,6 +362,8 @@ def process_channel(
                     "summarized",
                     summary_file=Path(outcome.summary_path).name,
                     central_idea=outcome.central_idea,
+                    category=getattr(outcome, "category", None),
+                    tags=getattr(outcome, "tags", None),
                 )
                 if outcome.title:
                     item["title"] = outcome.title

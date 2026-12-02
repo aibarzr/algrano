@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
+from algrano.labels import ChannelProfile
 from algrano.storage import index_path, write_atomic
 
 _EMPTY_MESSAGE = "_Todavía no hay vídeos en el catálogo._"
@@ -68,10 +69,26 @@ def _summary_line(video: dict) -> str:
     title = _escape_link_text(_one_line(video.get("title") or ""))
     summary_file = quote(str(video["summary_file"]), safe="")
     line = f"- **[{title}]({summary_file})** · {_format_date(video.get('upload_date'))}"
+    category = video.get("category")
+    if category:
+        line += f" · {_one_line(category)}"
     central_idea = video.get("central_idea")
     if central_idea:
         line += f" — {_one_line(central_idea)}"
     return line
+
+
+def _profile_lines(profile: ChannelProfile | None) -> list[str]:
+    if profile is None:
+        return []
+    lines = []
+    if profile.dominant:
+        lines.append(f"Temática habitual: {profile.dominant} ({profile.share} de {profile.n})")
+    if profile.pivot:
+        lines.append(
+            f"⚠ Posible cambio de temática: últimos vídeos sobre {profile.pivot['category']}"
+        )
+    return lines
 
 
 def _table_row(video: dict) -> str:
@@ -82,12 +99,13 @@ def _table_row(video: dict) -> str:
         f"[{title}]({url})",
         _format_date(video.get("upload_date")),
         _state_label(video),
+        _escape_cell(str(video.get("category") or "")),
         _escape_cell(reason),
     ]
     return "| " + " | ".join(cells) + " |"
 
 
-def render_index(channel_name: str, catalog: dict) -> str:
+def render_index(channel_name: str, catalog: dict, profile: ChannelProfile | None = None) -> str:
     """Markdown del índice (en español) con resúmenes ordenados por fecha desc."""
     videos = [v for v in (catalog.get("videos") or {}).values() if isinstance(v, dict)]
     ordered = sorted(videos, key=_sort_key)
@@ -102,6 +120,9 @@ def render_index(channel_name: str, catalog: dict) -> str:
     channel_url = catalog.get("channel_url")
     if channel_url:
         blocks.append(_one_line(channel_url))
+    profile_lines = _profile_lines(profile)
+    if profile_lines:
+        blocks.append("  \n".join(profile_lines))
     blocks.append(
         f"Resumidos: {len(completed)} · Pendientes: {counts['pendiente']} · "
         f"Sin subtítulos: {counts['sin subtítulos']} · Fallidos: {counts['fallido']}"
@@ -112,15 +133,17 @@ def render_index(channel_name: str, catalog: dict) -> str:
     if completed:
         blocks.append("## Resúmenes\n\n" + "\n".join(_summary_line(v) for v in completed))
     if pending:
-        header = "| Vídeo | Fecha | Estado | Motivo |\n|---|---|---|---|"
+        header = "| Vídeo | Fecha | Estado | Categoría | Motivo |\n|---|---|---|---|---|"
         rows = [_table_row(v) for v in pending]
         blocks.append("## Sin resumen\n\n" + "\n".join([header, *rows]))
 
     return "\n\n".join(blocks) + "\n"
 
 
-def write_index(channel_dir: Path, channel_name: str, catalog: dict) -> Path:
+def write_index(
+    channel_dir: Path, channel_name: str, catalog: dict, profile: ChannelProfile | None = None
+) -> Path:
     """Escribe channel_dir/_indice.md de forma atómica y devuelve su ruta."""
     path = index_path(channel_dir)
-    write_atomic(path, render_index(channel_name, catalog))
+    write_atomic(path, render_index(channel_name, catalog, profile))
     return path

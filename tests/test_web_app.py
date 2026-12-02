@@ -56,3 +56,12 @@ def test_ui_dispatch(monkeypatch, tmp_path):
     monkeypatch.setattr(web_app, "serve", lambda *a: calls.setdefault("args", a))
     assert cli.main(["ui", "--output", str(tmp_path), "--port", "9000", "--no-browser"]) == 0
     assert calls["args"] == (tmp_path, None, 9000, False)
+
+
+def test_labels_post_foreign_origin_rejected(tmp_path):
+    response = _client(tmp_path).post(
+        "/c/x/y/etiquetas",
+        data={"category": "A"},
+        headers={"Origin": "http://evil.example", "Host": "localhost:8765"},
+    )
+    assert response.status_code == 403

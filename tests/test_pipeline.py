@@ -5,9 +5,12 @@ from pathlib import Path
 
 import pytest
 
+from algrano.config import LabelSettings
 from algrano.models import (
+    InvalidSummaryError,
     NoSubtitlesError,
     ProviderError,
+    ProviderUnavailableError,
     Track,
     VideoMeta,
 )
@@ -193,3 +196,95 @@ def test_old_summary_without_overview_is_reused_with_hint(tmp_path):
     assert llm.calls == 1
     assert "## Resumen" not in Path(res.summary_path).read_text()
     assert any("--refresh-summary" in m for m in logs)
+
+
+# --------------------------------------------------------------------------- etiquetas
+
+
+class LabelLLM(FakeLLM):
+    """Responde al resumen o a la clasificación según el esquema."""
+
+    def __init__(self, fail_labels=None, category="Tecnología"):
+        super().__init__()
+        self.label_calls = 0
+        self.fail_labels = fail_labels
+        self.category = category
+
+    def __call__(self, prompt, schema):
+        if "channel_fit" not in schema.get("properties", {}):
+            return super().__call__(prompt, schema)
+        self.label_calls += 1
+        if self.fail_labels:
+            raise self.fail_labels
+        return {
+            "category": self.category,
+            "new_category": True,
+            "reason": "Habla de IA.",
+            "channel_fit": "sin_referencia",
+            "tags": ["ia", "python"],
+        }
+
+
+LABELS = LabelSettings()
+
+
+def labels_file(res):
+    out = Path(res.summary_path).parent
+    return out / ".algrano" / "video-guay-de-ia" / "labels.json"
+
+
+def test_labels_written_and_in_markdown(tmp_path):
+    res = run(tmp_path, FakeYouTube(), LabelLLM(), labels_settings=LABELS)
+    assert (res.category, res.tags) == ("Tecnología", ["ia", "python"])
+    data = json.loads(labels_file(res).read_text())
+    assert data["category"] == "Tecnología"
+    text = Path(res.summary_path).read_text()
+    assert "Categoría: Tecnología" in text
+    assert "#ia" in text
+    tdir = Path(res.summary_path).parent / ".algrano" / "video-guay-de-ia" / "es-manual"
+    assert "Categoría: Tecnología" in (tdir / "video-guay-de-ia.md").read_text()
+
+
+def test_labels_disabled_by_default(tmp_path):
+    llm = LabelLLM()
+    res = run(tmp_path, FakeYouTube(), llm)
+    assert llm.label_calls == 0
+    assert res.category is None
+    assert not labels_file(res).exists()
+
+
+def test_disabled_keeps_existing_labels_in_markdown(tmp_path):
+    yt, llm = FakeYouTube(), LabelLLM()
+    run(tmp_path, yt, llm, labels_settings=LABELS)
+    res = run(tmp_path, yt, llm, labels_settings=LabelSettings(enabled=False))
+    assert llm.label_calls == 1
+    assert res.category == "Tecnología"
+    assert "Categoría: Tecnología" in Path(res.summary_path).read_text()
+
+
+def test_refresh_summary_does_not_reclassify_but_refresh_labels_does(tmp_path):
+    yt, llm = FakeYouTube(), LabelLLM()
+    run(tmp_path, yt, llm, labels_settings=LABELS)
+    run(tmp_path, yt, llm, labels_settings=LABELS, refresh_summary=True)
+    assert llm.label_calls == 1
+    llm.category = "Ciencia"
+    res = run(tmp_path, yt, llm, labels_settings=LABELS, refresh_labels=True)
+    assert llm.label_calls == 2
+    assert res.category == "Ciencia"
+    assert "Categoría: Ciencia" in Path(res.summary_path).read_text()
+
+
+def test_classification_failure_does_not_fail_video(tmp_path):
+    logs = []
+    llm = LabelLLM(fail_labels=InvalidSummaryError("mal"))
+    res = run(tmp_path, FakeYouTube(), llm, labels_settings=LABELS, log=logs.append)
+    assert res.status == "summarized"
+    assert res.category is None
+    assert not labels_file(res).exists()
+    assert Path(res.summary_path).exists()
+
+
+def test_provider_unavailable_in_labels_propagates(tmp_path):
+    llm = LabelLLM(fail_labels=ProviderUnavailableError("límite"))
+    with pytest.raises(ProviderUnavailableError):
+        run(tmp_path, FakeYouTube(), llm, labels_settings=LABELS)

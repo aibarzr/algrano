@@ -13,6 +13,7 @@ from algrano.channel import (
     process_channel,
     select_entries,
 )
+from algrano.config import LabelSettings
 from algrano.models import (
     InvalidSummaryError,
     NoSubtitlesError,
@@ -145,7 +146,7 @@ class Env:
         self.logs: list[str] = []
         monkeypatch.setattr(channel, "write_index", self._write_index)
 
-    def _write_index(self, channel_dir, name, catalog):
+    def _write_index(self, channel_dir, name, catalog, profile=None):
         self.indexes.append(json.loads(json.dumps(catalog)))
         path = channel_dir / "_indice.md"
         path.write_text("idx", encoding="utf-8")
@@ -372,3 +373,121 @@ def test_reused_summary_adopts_title_from_video_json(env):
     assert env.processed == []
     item = env.catalog()["videos"][vid(1)]
     assert (item["title"], item["upload_date"]) == ("Título real", "20200202")
+
+
+# --------------------------------------------------------------------------- etiquetas
+
+
+class LabelLLM:
+    def __init__(self, exc=None):
+        self.calls = 0
+        self.exc = exc
+
+    def __call__(self, prompt, schema):
+        self.calls += 1
+        if self.exc:
+            raise self.exc
+        return {
+            "category": "Tecnología",
+            "new_category": True,
+            "reason": "r",
+            "channel_fit": "sin_referencia",
+            "tags": ["ia"],
+        }
+
+
+def seed_summary(env, n):
+    slug = vid(n)
+    write_json(
+        env.store.video_dir(env.channel_dir, slug) / "es-manual" / "summary.json",
+        {
+            "central_idea": "Idea",
+            "key_points": [{"text": "P", "segment_ids": [1]}],
+            "overview": [],
+            "examples": [],
+        },
+    )
+
+
+def run_labels(env, llm, **kw):
+    return process_channel(
+        URL,
+        store=env.store,
+        youtube=None,
+        llm=llm,
+        log=env.logs.append,
+        list_videos=env.list_videos,
+        process=env.process,
+        labels_settings=LabelSettings(),
+        **kw,
+    )
+
+
+def test_process_passes_labels_and_catalog_stores_them(env):
+    seen = {}
+
+    def process(url, **kw):
+        seen.update(kw)
+        res = env.process(url, **kw)
+        res.category, res.tags = "Ciencia", ["física"]
+        return res
+
+    env.entries = env.entries[:1]
+    process_channel(
+        URL,
+        store=env.store,
+        youtube=None,
+        llm=None,
+        list_videos=env.list_videos,
+        process=process,
+        labels_settings=LabelSettings(),
+        refresh_labels=True,
+    )
+    assert seen["refresh_labels"] is True
+    assert seen["labels_settings"] == LabelSettings()
+    item = env.catalog()["videos"][vid(1)]
+    assert (item["category"], item["tags"]) == ("Ciencia", ["física"])
+
+
+def test_reuse_branch_backfills_labels(env):
+    env.entries = env.entries[:2]
+    env.run()
+    for n in (1, 2):
+        seed_summary(env, n)
+    env.processed.clear()
+    llm = LabelLLM()
+    result = run_labels(env, llm)
+    assert env.processed == []
+    assert llm.calls == 2
+    assert result.summarized == 2
+    item = env.catalog()["videos"][vid(1)]
+    assert (item["category"], item["tags"]) == ("Tecnología", ["ia"])
+    assert (env.channel_dir / ".algrano" / vid(1) / "labels.json").exists()
+    run_labels(env, llm)
+    assert llm.calls == 2  # ya clasificados: se reutilizan
+
+
+def test_reuse_branch_provider_unavailable_stops_batch(env):
+    env.run()
+    for n in range(1, 5):
+        seed_summary(env, n)
+    llm = LabelLLM(ProviderUnavailableError("límite"))
+    result = run_labels(env, llm)
+    assert result.stopped_by_provider is True
+    assert llm.calls == 1
+
+
+def test_labels_disabled_does_not_classify_reused(env):
+    env.entries = env.entries[:1]
+    env.run()
+    seed_summary(env, 1)
+    llm = LabelLLM()
+    process_channel(
+        URL,
+        store=env.store,
+        youtube=None,
+        llm=llm,
+        list_videos=env.list_videos,
+        process=env.process,
+    )
+    assert llm.calls == 0

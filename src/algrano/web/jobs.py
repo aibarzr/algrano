@@ -249,6 +249,8 @@ class JobManager:
             llm = self._make_llm(job.settings)
             store = Store(self.output)
             youtube = self._youtube_factory()
+            labels = getattr(job.settings, "labels", None)
+            labels_settings = labels if labels is not None and labels.enabled else None
             if job.kind == "video":
                 res = self._process_video(
                     p["url"],
@@ -257,6 +259,7 @@ class JobManager:
                     llm=llm,
                     lang=p["lang"],
                     refresh_summary=p["refresh_summary"],
+                    labels_settings=labels_settings,
                     log=log,
                 )
                 if getattr(res, "status", "summarized") == "summarized":
@@ -276,6 +279,7 @@ class JobManager:
                     llm=llm,
                     lang=p["lang"],
                     refresh_summary=p["refresh_summary"],
+                    labels_settings=labels_settings,
                     limit=p["limit"],
                     log=log,
                 )

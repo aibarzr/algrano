@@ -32,6 +32,8 @@ El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-
 | `--reasoning-effort NIVEL` (alias `--reasoning`) | Esfuerzo de razonamiento del harness activo. Los valores válidos dependen del harness (ver [Configuración](#configuración)). |
 | `--timeout SEGUNDOS` | Tiempo límite por llamada al harness. Sobrescribe la configuración (por defecto 600). |
 | `--config RUTA` | Archivo TOML de configuración (por defecto `algrano.toml`). |
+| `--refresh-labels` | Vuelve a clasificar el vídeo (categoría y etiquetas) sin regenerar el resumen. |
+| `--no-labels` | No clasifica el vídeo en esta ejecución. |
 
 Las transcripciones y resúmenes se guardan en `output/<canal>/.algrano/` y se reutilizan en ejecuciones posteriores.
 
@@ -58,6 +60,13 @@ timeout = 600
 # model = "claude-sonnet-5-5-medium"   # `agy models` lista los modelos
 # reasoning_effort = "medium"          # low | medium | high | xhigh | max
 # bin = "agy"
+
+[labels]
+# enabled = true
+# max_tags = 8
+# categories = ["Tecnología", "Ciencia"]   # semilla opcional
+# [labels.aliases]
+# ai = "ia"
 ```
 
 Los tres harness admiten los niveles de `reasoning_effort` `low`, `medium`, `high`, `xhigh` y `max`. Antigravity no acepta el esfuerzo con todos los modelos; en ese caso, el nivel puede ir en el nombre del modelo.
@@ -65,6 +74,7 @@ Los tres harness admiten los niveles de `reasoning_effort` `low`, `medium`, `hig
 Para ajustes locales, copia `.env.example` a `.env` y descomenta las variables que quieras cambiar. También se pueden definir como variables de entorno:
 
 - `ALGRANO_HARNESS` y `ALGRANO_TIMEOUT`.
+- `ALGRANO_LABELS_ENABLED` activa o desactiva la clasificación por categorías y etiquetas (`true` o `false`).
 - Por harness, `ALGRANO_CODEX_MODEL`, `ALGRANO_CODEX_REASONING_EFFORT`, `ALGRANO_CODEX_TIMEOUT`, `ALGRANO_CODEX_BIN` y las equivalentes con `CLAUDE` y `ANTIGRAVITY`.
 
 `ALGRANO_MODEL` y `ALGRANO_REASONING_EFFORT` siguen funcionando como alias obsoletos de las de Codex, pero muestran un aviso. Las claves desconocidas o los valores no válidos en el TOML provocan un error. El comando indica en la salida de error el harness, el modelo y el razonamiento efectivos.
@@ -96,6 +106,27 @@ Recorre vídeos, Shorts y directos archivados en serie y genera `output/<canal>/
 
 Las fechas del listado del canal son aproximadas hasta que se procesa cada vídeo, y los Shorts no traen fecha, por lo que con `--limit` se ordenan después de los vídeos con fecha.
 
+### Categorías y etiquetas
+
+Tras generar el resumen, AlGrano asigna al vídeo una categoría y entre 3 y 8 etiquetas. Lo hace con una llamada aparte al mismo harness, sobre el resumen y no sobre la transcripción, así que los datos se envían al mismo proveedor que el resumen.
+
+- La taxonomía crece sola, pero con criterio: el modelo intenta encajar el vídeo en una categoría existente y solo crea una nueva si ninguna sirve. Python además reasigna a la existente los casi duplicados. Puedes fijar categorías semilla en `[labels].categories`.
+- Cada canal tiene una categoría habitual, calculada con sus últimos 10 vídeos clasificados o fijada en `canal.json` (clave `category`). Sirve de pista, pero cada vídeo se analiza igual: si no encaja, queda como excepción. Si 3 de los últimos 5 vídeos son excepciones con la misma categoría, AlGrano avisa de un posible cambio de temática.
+- Las etiquetas se normalizan, reutilizan el vocabulario de la biblioteca y admiten alias definidos en `[labels.aliases]`.
+- Una clasificación editada a mano desde la interfaz web no se sobrescribe, salvo con `--force`.
+
+Para desactivarlo, usa `[labels] enabled = false` o `ALGRANO_LABELS_ENABLED=false`.
+
+```sh
+uv run algrano etiquetas
+uv run algrano etiquetas --canal mi-canal
+uv run algrano reclasificar --solo-pendientes
+uv run algrano reclasificar --canal mi-canal --force
+```
+
+- `etiquetas` lista las categorías y etiquetas de la biblioteca con sus recuentos.
+- `reclasificar` clasifica o vuelve a clasificar la biblioteca en orden cronológico, sin regenerar resúmenes. `--solo-pendientes` procesa solo los vídeos sin clasificar, y `--force` sobrescribe también las ediciones manuales.
+
 ### Interfaz web
 
 ```sh
@@ -105,9 +136,9 @@ uv run algrano ui --output DIR --config RUTA --port 8765 --no-browser
 
 Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. Pantallas:
 
-- **Biblioteca** (inicio): una barra de comandos donde pegas la URL de un vídeo o de un canal, y debajo los canales con sus contadores por estado, un filtro por título y los resúmenes recientes.
-- **Canal**: vídeos del catálogo, filtrables por estado, y acciones para procesar los nuevos (con límite) o reintentar los pendientes y fallidos.
-- **Vídeo**: resumen a ancho de lectura. Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen.
+- **Biblioteca** (inicio): una barra de comandos donde pegas la URL de un vídeo o de un canal, y debajo los canales con sus contadores por estado, un filtro por título y los resúmenes recientes. Un panel permite filtrar por categoría o etiqueta, y la búsqueda también encuentra etiquetas.
+- **Canal**: vídeos del catálogo, filtrables por estado, y acciones para procesar los nuevos (con límite) o reintentar los pendientes y fallidos. Muestra la categoría habitual del canal y, si la hay, el aviso de cambio de temática.
+- **Vídeo**: resumen a ancho de lectura. Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen. La categoría y las etiquetas aparecen como chips editables.
 - **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal. La barra de comandos ofrece idioma, refresh, límite (solo para canales) y harness, modelo y razonamiento en «Opciones».
 - **Ajustes**: editor de `algrano.toml`. Junto a cada campo aparecen el valor efectivo y su origen (TOML, `.env` o entorno).
 
