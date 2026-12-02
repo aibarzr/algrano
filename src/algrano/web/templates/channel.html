@@ -8,7 +8,7 @@
 <h1>{{ channel.name }}</h1>
 <p class="num lib-meta">
   {{ channel.total }} VÍDEO{{ "" if channel.total == 1 else "S" }}
-  · {{ channel.counts.summarized }} RESUMIDOS{% if channel.counts.pending %} · {{ channel.counts.pending }} PENDIENTES{% endif %}{% if channel.counts.no_subtitles %} · {{ channel.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if channel.counts.failed %} · {{ channel.counts.failed }} FALLIDOS{% endif %}
+  · {{ channel.counts.summarized }} {{ 'RESUMIDO' if channel.counts.summarized == 1 else 'RESUMIDOS' }}{% if channel.counts.pending %} · {{ channel.counts.pending }} {{ 'PENDIENTE' if channel.counts.pending == 1 else 'PENDIENTES' }}{% endif %}{% if channel.counts.no_subtitles %} · {{ channel.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if channel.counts.failed %} · {{ channel.counts.failed }} {{ 'FALLIDO' if channel.counts.failed == 1 else 'FALLIDOS' }}{% endif %}
   {% if channel.updated_at %}· ACTUALIZADO {{ channel.updated_at[:10] }}{% endif %}
   {% if channel.url %}· <a href="{{ channel.url }}" rel="noopener" target="_blank">YOUTUBE {{ icon("external-link", 12) }}</a>{% endif %}
 </p>
@@ -34,9 +34,9 @@
     <div class="row">
       <label for="limit" class="sr-only">Límite</label>
       <input type="number" id="limit" name="limit" min="1" placeholder="Límite: todos" aria-label="Límite de vídeos" class="lib-limit">
-      <button class="btn btn-primary" type="submit">Procesar nuevos</button>
-      <button class="btn" type="submit">Reintentar pendientes y fallidos</button>
+      <button class="btn btn-primary" type="submit">Procesar pendientes</button>
     </div>
+    <p class="field-hint">Procesa los vídeos nuevos y reintenta los pendientes y fallidos.</p>
     <details class="options">
       <summary>Opciones {{ icon("chevron-down", 16) }}</summary>
       <div class="options-body">

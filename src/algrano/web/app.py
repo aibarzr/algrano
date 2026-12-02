@@ -9,8 +9,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.templating import Jinja2Templates
 
 WEB_DIR = Path(__file__).parent
@@ -48,6 +50,15 @@ def create_app(output: Path, config_path: Path | None = None) -> FastAPI:
             if not _HOST_RE.match(host) or (origin is not None and not _ORIGIN_RE.match(origin)):
                 return PlainTextResponse("Petición no permitida.", status_code=403)
         return await call_next(request)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        if exc.status_code != 404:
+            return await http_exception_handler(request, exc)
+        message = str(exc.detail) if exc.detail != "Not Found" else "Página no encontrada"
+        return app.state.templates.TemplateResponse(
+            request, "error.html", {"message": message}, status_code=404
+        )
 
     app.include_router(routes_library.router)
     app.include_router(routes_jobs.router)

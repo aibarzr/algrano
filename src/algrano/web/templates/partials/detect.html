@@ -4,5 +4,5 @@
 {% endif %}
 <div class="field" id="limit-field" hx-swap-oob="true" {% if kind != "channel" %}hidden{% endif %}>
   <label for="limit">Límite de vídeos recientes (solo canales)</label>
-  <input type="number" id="limit" name="limit" min="1" placeholder="todos">
+  <input type="number" id="limit" name="limit" min="1" value="{{ limit }}" placeholder="todos">
 </div>

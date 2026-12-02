@@ -46,7 +46,7 @@
     <div class="lib-row-main">
       <strong>{{ c.name }}</strong>
       <span class="num lib-counts">
-        {{ c.counts.summarized }} RESUMIDOS{% if c.counts.pending %} · {{ c.counts.pending }} PENDIENTES{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} FALLIDOS{% endif %}
+        {{ c.counts.summarized }} {{ 'RESUMIDO' if c.counts.summarized == 1 else 'RESUMIDOS' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'PENDIENTE' if c.counts.pending == 1 else 'PENDIENTES' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'FALLIDO' if c.counts.failed == 1 else 'FALLIDOS' }}{% endif %}
       </span>
     </div>
     <div class="progress lib-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ c.total }}" aria-valuenow="{{ c.counts.summarized }}"><span style="width: {{ (100 * c.counts.summarized / c.total) | round | int if c.total else 0 }}%"></span></div>
