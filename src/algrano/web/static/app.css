@@ -35,6 +35,7 @@
   --color-accent-primary: #10B981;
   --color-accent-hover: #059669;
   --color-accent-subtle: #10B9811F;
+  --color-accent-text: #10B981;
   --color-accent-ink: #052E16;
   --bg-canvas: #0A0A0A;
   --bg-surface: #141416;
@@ -43,7 +44,7 @@
   --border-strong: #3F3F46;
   --text-primary: #FFFFFF;
   --text-secondary: #A1A1AA;
-  --text-muted: #71717A;
+  --text-muted: #8B8B94;
   --color-link: #34D399;
   /* sources (DESIGN 2.3) and semantic states */
   --src-video: #3B82F6; --src-video-bg: rgba(59, 130, 246, 0.14);
@@ -63,8 +64,9 @@
   color-scheme: light;
   --bg-canvas: #FAFAFA; --bg-surface: #FFFFFF; --bg-elevated: #F4F4F5;
   --border-default: #E4E4E7; --border-strong: #D4D4D8;
-  --text-primary: #09090B; --text-secondary: #52525B; --text-muted: #A1A1AA;
-  --color-link: #059669;
+  --text-primary: #09090B; --text-secondary: #52525B; --text-muted: #6B6B74;
+  --color-accent-text: #047857;
+  --color-link: #047857;
   --src-video-bg: rgba(59, 130, 246, 0.10); --src-audio-bg: rgba(139, 92, 246, 0.10);
   --src-text-bg: rgba(245, 158, 11, 0.10);
   --color-warn: #B45309; --color-warn-bg: rgba(245, 158, 11, 0.12);
@@ -171,7 +173,7 @@ details.options[open] summary .icon { transform: rotate(180deg); }
   font: 500 11px/1.4 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; font-variant-numeric: tabular-nums;
   background: var(--bg-elevated); color: var(--text-secondary);
 }
-.badge-summarized, .badge-done, .badge.job-done, .badge.summarized { background: var(--color-accent-subtle); color: var(--color-accent-primary); }
+.badge-summarized, .badge-done, .badge.job-done, .badge.summarized { background: var(--color-accent-subtle); color: var(--color-accent-text); }
 .badge-pending, .badge-queued, .badge.job-queued, .badge.pending { background: var(--bg-elevated); color: var(--text-secondary); }
 .badge-running, .badge.job-running, .badge-source { background: var(--src-video-bg); color: var(--src-video); }
 .badge-no_subtitles, .badge-stopped_by_provider, .badge.job-stopped_by_provider, .badge-cancelled, .badge.job-cancelled { background: var(--color-warn-bg); color: var(--color-warn); }
@@ -187,11 +189,11 @@ details.options[open] summary .icon { transform: rotate(180deg); }
   transition: background-color .15s ease, color .15s ease;
 }
 .chip-ts:hover { background: var(--border-strong); color: var(--text-primary); text-decoration: none; }
-.chip-ts.active { background: var(--color-accent-subtle); color: var(--color-accent-primary); }
+.chip-ts.active { background: var(--color-accent-subtle); color: var(--color-accent-text); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
 .chip { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-default); background: transparent; color: var(--text-secondary); font: 500 12px/1.4 var(--font-body); cursor: pointer; text-decoration: none; }
 .chip:hover { color: var(--text-primary); border-color: var(--border-strong); text-decoration: none; }
-.chip.active, .chip[aria-pressed="true"], .chip[aria-current] { background: var(--color-accent-subtle); border-color: transparent; color: var(--color-accent-primary); }
+.chip.active, .chip[aria-pressed="true"], .chip[aria-current] { background: var(--color-accent-subtle); border-color: transparent; color: var(--color-accent-text); }
 
 /* ---- lists, tables ---- */
 .takeaways { list-style: none; margin: 0 0 var(--space-6); padding: 0; max-width: 68ch; }
@@ -230,7 +232,7 @@ td.num, td.date, th.num { font-family: var(--font-mono); white-space: nowrap; }
 .nav a[aria-current="page"] { color: var(--text-primary); }
 .nav a[aria-current="page"]::after { content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: -1px; height: 2px; background: var(--color-accent-primary); }
 .activity:empty { display: none; }
-.activity { display: inline-flex; align-items: center; gap: var(--space-1); font: 500 11px/1 var(--font-mono); color: var(--color-accent-primary); }
+.activity { display: inline-flex; align-items: center; gap: var(--space-1); font: 500 11px/1 var(--font-mono); color: var(--color-accent-text); }
 .activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent-primary); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .theme-toggle { display: inline-flex; padding: var(--space-2); background: none; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--text-secondary); cursor: pointer; }
