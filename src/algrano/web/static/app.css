@@ -382,3 +382,9 @@ input[type=number].lib-limit { width: 160px; }
   .more-panel { left: auto; right: 0; }
   h1 { font-size: 24px; margin-bottom: var(--space-3); }
 }
+
+/* ---- página de vídeo: tipografía de lectura ---- */
+#panel-resumen .prose, #panel-resumen .takeaways li { font-size: 16px; line-height: 1.65; color: var(--text-primary); }
+#panel-resumen p, #panel-resumen li { text-wrap: pretty; }
+#panel-resumen .takeaways li::before { top: 11px; }
+.ts-group { white-space: nowrap; display: inline-flex; gap: var(--space-1); vertical-align: baseline; }

@@ -5,7 +5,7 @@
 {% block wrap_class %}wrap-read{% endblock %}
 {% macro point(p) -%}
   {{ p.text }}
-  {%- for l in p.links %} <a class="chip-ts" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}
+  {%- if p.links %} <span class="ts-group">{% for l in p.links %}<a class="chip-ts" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener">{{ l.label }}</a>{% if not loop.last %} {% endif %}{% endfor %}</span>{% endif %}
 {%- endmacro %}
 {% block content %}
 <div id="video-root" data-video-id="{{ v.video_id }}" data-title="{{ v.title }}" data-url="{{ v.url }}">
@@ -70,10 +70,6 @@
 
 <section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
   <article class="card">
-    <div class="card-head">
-      <span class="badge badge-source">VIDEO</span>
-      <span>{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
-    </div>
     <p class="lead">{{ v.central_idea }}</p>
 
     {% if v.overview %}
