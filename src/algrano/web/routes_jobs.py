@@ -228,15 +228,20 @@ async def job_stream(request: Request, job_id: str):
 
     async def events():
         sent = 0
+        last_progress: dict[str, int] | None = None
+        progress_tpl = request.app.state.templates.get_template("partials/job_progress.html")
         while True:
             snap = manager.snapshot(job_id, sent)
             if snap is None:
                 return
-            lines, finished = snap
+            lines, finished, progress = snap
             for line in lines:
                 clean = line.replace("\r", "").replace("\n", " ")
                 yield _sse("log", f'<span class="log-line">{escape(clean)}</span>')
             sent += len(lines)
+            if job.kind == "channel" and progress != last_progress and progress["total"]:
+                last_progress = progress
+                yield _sse("progress", progress_tpl.render(job=job, progress=progress).strip())
             if finished:
                 html = request.app.state.templates.get_template("partials/job_state.html").render(
                     request=request, **_job_ctx(request, job)

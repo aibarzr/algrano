@@ -7,6 +7,11 @@
   </form>
   {% endif %}
 </div>
+{% if job.kind == "channel" %}
+<div id="job-progress" class="job-progress" aria-live="off"{% if job.is_active %} sse-swap="progress"{% endif %}>
+  {% include "partials/job_progress.html" %}
+</div>
+{% endif %}
 {% if job.status == "stopped_by_provider" %}
 <div class="callout callout-warn">{{ icon("alert-triangle", 16) }}
   <strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).

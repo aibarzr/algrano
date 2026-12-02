@@ -209,6 +209,58 @@ def test_sse_stream(tmp_path):
     assert "Completado" in body
 
 
+def test_update_progress_parsing():
+    from algrano.web.jobs import update_progress
+
+    p = {"done": 0, "total": 0, "failed": 0}
+    assert not update_progress(p, "Enumerando vídeos del canal…")
+    assert not update_progress(p, "Bloque 2/5…")
+    assert update_progress(p, "[1/3] Primero")
+    assert p == {"done": 0, "total": 3, "failed": 0}
+    assert update_progress(p, "[2/3] Segundo (resumen existente, se reutiliza)")
+    assert update_progress(p, "Error: boom")
+    assert update_progress(p, "[3/3] Tercero")
+    assert p == {"done": 2, "total": 3, "failed": 1}
+    assert not update_progress(p, "[9/3] absurdo")
+    assert not update_progress(p, "[0/3] absurdo")
+
+
+def test_channel_progress_tracked_and_streamed(tmp_path):
+    def fake_channel(url, **kw):
+        log = kw["log"]
+        log("[1/4] A")
+        log("[2/4] B")
+        log("Error: fallo")
+        log("[3/4] C")
+        return ChannelRunResult(summarized=2, failed=1, pending=1, stopped_by_provider=True)
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    job = wait(app.state.jobs, job.id)
+    assert job.progress == {"done": 3, "total": 4, "failed": 1}
+    client = client_for(app)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "3/4" in page and "1 fallido" in page and 'class="progress"' in page
+
+    gate = threading.Event()
+
+    def slow_channel(url, **kw):
+        kw["log"]("[2/5] X")
+        gate.wait(5)
+        return ChannelRunResult(summarized=5)
+
+    app = make_app(tmp_path, process_channel=slow_channel)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    client = client_for(app)
+    threading.Timer(0.5, gate.set).start()
+    with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
+        body = "".join(response.iter_text())
+    assert "event: progress" in body
+    assert "1/5" in body
+    assert body.index("event: progress") < body.index("event: done")
+    assert "5/5" in body.split("event: done")[1]
+
+
 def test_job_not_found(tmp_path):
     client = client_for(make_app(tmp_path))
     assert client.get("/trabajos/nada").status_code == 404

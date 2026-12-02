@@ -386,3 +386,8 @@ main:focus { outline: none; }
 /* ---- pages: jobs ---- */
 .detect-link { font-size: 13px; white-space: nowrap; }
 .detect-hint { margin: var(--space-2) 0 0; font-size: 13px; }
+.job-progress { margin-bottom: var(--space-4); }
+.job-progress-text { margin: 0 0 var(--space-2); font-size: 13px; color: var(--text-secondary); }
+.job-progress-text b { color: var(--text-primary); }
+.job-progress .progress > span { transition: width var(--duration-fast, 150ms) ease; }
+@media (prefers-reduced-motion: reduce) { .job-progress .progress > span { transition: none; } }
