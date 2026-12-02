@@ -74,6 +74,7 @@
 
 /* ---- base ---- */
 * { box-sizing: border-box; }
+button { font: inherit; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -253,6 +254,10 @@ td.num, td.date, th.num { font-family: var(--font-mono); white-space: nowrap; }
   main { padding: var(--space-6) var(--space-4) var(--space-12); }
   .topbar-inner.wrap { padding: 0 var(--space-4); gap: var(--space-3); }
   .nav a span:not(.activity) { display: none; }
+  .topbar-inner.wrap { gap: var(--space-2); }
+  .nav { gap: 0; min-width: 0; }
+  .nav a { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .nav a[aria-current="page"]::after { left: var(--space-2); right: var(--space-2); }
   .command-bar { flex-wrap: nowrap; }
   .btn-submit { padding: 8px; }
   .command-bar { gap: var(--space-2); padding: var(--space-3); }
