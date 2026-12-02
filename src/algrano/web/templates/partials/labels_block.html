@@ -11,7 +11,7 @@
     {% if lb and lb.source == "manual" %}<span class="badge" title="Editado a mano">manual</span>{% endif %}
   </div>
   <form id="labels-form" class="labels-form" method="post" action="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas"
-        hx-post="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas" hx-target="#labels-block" hx-swap="outerHTML"
+        hx-post="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas" hx-target="#labels-block" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"
         hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }"
         {% if not editing %}hidden{% endif %}>
     {% if error %}<div class="callout callout-error" role="alert">{{ error }}</div>{% endif %}

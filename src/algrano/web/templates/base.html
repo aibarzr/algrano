@@ -53,6 +53,31 @@
       try { localStorage.setItem('algrano-theme', t); } catch (e) {}
     });
   </script>
+  <script>
+    // Estado pendiente para formularios POST normales (los de htmx usan hx-disabled-elt).
+    document.addEventListener('submit', function (e) {
+      var f = e.target;
+      if (e.defaultPrevented || !f.matches || f.hasAttribute('hx-post') || f.method !== 'post') return;
+      var s = e.submitter || f.querySelector('button[type=submit]');
+      if (!s || s.disabled) return;
+      if (s.name) {
+        var h = document.createElement('input');
+        h.type = 'hidden'; h.name = s.name; h.value = s.value;
+        f.appendChild(h);
+      }
+      setTimeout(function () {
+        s.disabled = true;
+        s.setAttribute('aria-busy', 'true');
+        s.classList.add('is-pending');
+      }, 0);
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      document.querySelectorAll('.is-pending').forEach(function (b) {
+        b.disabled = false; b.removeAttribute('aria-busy'); b.classList.remove('is-pending');
+      });
+    });
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
