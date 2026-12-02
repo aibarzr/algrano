@@ -107,7 +107,7 @@ def new_job(request: Request) -> HTMLResponse:
 
 
 @router.get("/nuevo/detectar", response_class=HTMLResponse)
-def detect(request: Request, url: str = "") -> HTMLResponse:
+def detect(request: Request, url: str = "", limit: str = "") -> HTMLResponse:
     kind, error = None, None
     if url.strip():
         try:
@@ -115,7 +115,7 @@ def detect(request: Request, url: str = "") -> HTMLResponse:
         except AlgranoError as e:
             error = str(e)
     return _render(
-        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip())
+        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip()), limit=limit.strip()
     )
 
 

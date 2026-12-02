@@ -8,7 +8,7 @@
     <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required autofocus autocomplete="off"
            aria-label="URL de YouTube" placeholder="Pega una URL de vídeo o canal de YouTube"
            hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
-           hx-target="#detect" hx-swap="innerHTML">
+           hx-include="#limit" hx-target="#detect" hx-swap="innerHTML">
     <span id="detect" class="detect"></span>
     <button type="submit" class="btn btn-primary btn-submit" aria-label="Sintetizar"><span class="btn-label">Sintetizar</span> {{ icon("arrow-right", 16) }}</button>
   </div>

@@ -148,7 +148,7 @@ def test_channel_sorted_unknown_last(client):
     order = [table.index(t) for t in ("Video Dos", "Fallido", "Sin subs", "Video Uno", "Pendiente")]
     assert order == sorted(order)
     assert table.index("Suelto") < table.index("Pendiente")
-    assert "Procesar nuevos" in html and "Reintentar pendientes y fallidos" in html
+    assert "Procesar pendientes" in html and "Reintentar pendientes y fallidos" not in html
     assert CHANNEL_URL in html and "/harness-selector" in html
     assert "boom &lt;script&gt;" in html
 
