@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from algrano.channel import ChannelRunResult
+from algrano.models import ProviderUnavailableError, VideoResult
+from algrano.web.app import create_app
+from algrano.web.jobs import JobManager
+
+VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+CHANNEL = "https://www.youtube.com/@canal"
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for var in list(os.environ):
+        if var.startswith("ALGRANO_"):
+            monkeypatch.delenv(var)
+
+
+def client_for(app):
+    return TestClient(app, base_url="http://localhost:8765")
+
+
+def make_app(tmp_path, **fakes):
+    app = create_app(tmp_path / "output")
+    app.state.jobs = JobManager(
+        tmp_path / "output",
+        None,
+        make_llm=lambda settings: "llm",
+        youtube_factory=lambda: "yt",
+        **fakes,
+    )
+    return app
+
+
+def wait(manager, job_id, states=("done", "failed", "cancelled", "stopped_by_provider")):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        job = manager.get(job_id)
+        if job.status in states:
+            return job
+        time.sleep(0.01)
+    raise AssertionError(f"timeout: {manager.get(job_id).status}")
+
+
+def test_video_success(tmp_path):
+    summary = tmp_path / "output" / "canal" / "mi-video.md"
+
+    def fake_video(url, **kw):
+        kw["log"]("Pista: es")
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path=str(summary))
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    response = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}&lang=en&harness=claude&limit=&refresh_summary=1",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    job_id = response.headers["location"].rsplit("/", 1)[1]
+    job = wait(app.state.jobs, job_id)
+    assert job.status == "done"
+    assert job.harness == "claude"
+    assert job.params["refresh_summary"] is True
+    assert job.lines[0].startswith("Harness: Claude Code")
+    assert "Pista: es" in job.lines
+    page = client.get(f"/trabajos/{job_id}")
+    assert 'href="/c/canal/mi-video"' in page.text
+    assert job_id in client.get("/trabajos").text
+
+
+def test_channel_counts_and_provider_stop(tmp_path):
+    def fake_channel(url, **kw):
+        assert kw["limit"] == 2
+        return ChannelRunResult(
+            summarized=3,
+            failed=1,
+            pending=4,
+            stopped_by_provider=True,
+            index_path=tmp_path / "output" / "canal" / "_indice.md",
+        )
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    job = app.state.jobs.submit({"url": CHANNEL, "limit": "2"})
+    job = wait(app.state.jobs, job.id)
+    assert job.status == "stopped_by_provider"
+    assert job.result["counts"] == {
+        "summarized": 3,
+        "no_subtitles": 0,
+        "failed": 1,
+        "pending": 4,
+    }
+    page = client_for(app).get(f"/trabajos/{job.id}").text
+    assert 'href="/c/canal"' in page
+    assert "no está disponible" in page
+
+
+def test_provider_error_video(tmp_path):
+    def fake_video(url, **kw):
+        raise ProviderUnavailableError("sin sesión")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    job = wait(app.state.jobs, app.state.jobs.submit({"url": VIDEO}).id)
+    assert job.status == "stopped_by_provider"
+
+
+def test_unexpected_error_fails(tmp_path):
+    def fake_video(url, **kw):
+        raise RuntimeError("boom")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    job = wait(app.state.jobs, app.state.jobs.submit({"url": VIDEO}).id)
+    assert job.status == "failed"
+    assert "boom" in job.result["error"]
+
+
+def test_cancel_queued_and_running(tmp_path):
+    started = threading.Event()
+
+    def fake_channel(url, **kw):
+        started.set()
+        while True:
+            kw["log"]("tick")
+            time.sleep(0.01)
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    manager = app.state.jobs
+    first = manager.submit({"url": CHANNEL})
+    second = manager.submit({"url": CHANNEL})
+    assert started.wait(5)
+    assert manager.cancel(second.id).status == "cancelled"
+    client = client_for(app)
+    response = client.post(f"/trabajos/{first.id}/cancelar", follow_redirects=False)
+    assert response.status_code == 303
+    assert wait(manager, first.id).status == "cancelled"
+    assert manager.get(second.id).status == "cancelled"
+
+
+def test_invalid_url_400(tmp_path):
+    client = client_for(make_app(tmp_path))
+    response = client.post("/trabajos", data={"url": "https://example.com/x"})
+    assert response.status_code == 400
+    assert "flash error" in response.text
+    assert client.app.state.jobs.list() == []
+
+
+def test_invalid_harness_400(tmp_path):
+    client = client_for(make_app(tmp_path))
+    response = client.post("/trabajos", data={"url": VIDEO, "harness": "nope"})
+    assert response.status_code == 400
+
+
+def test_detect(tmp_path):
+    client = client_for(make_app(tmp_path))
+    assert "Vídeo" in client.get("/nuevo/detectar", params={"url": VIDEO}).text
+    assert "Canal" in client.get("/nuevo/detectar", params={"url": CHANNEL}).text
+    assert "URL no válida" in client.get("/nuevo/detectar", params={"url": "hola"}).text
+    assert client.get("/nuevo").status_code == 200
+
+
+def test_harness_selector_efforts(tmp_path):
+    from algrano.harnesses import HARNESSES
+
+    client = client_for(make_app(tmp_path))
+    for name, harness in HARNESSES.items():
+        text = client.get("/harness-selector", params={"harness": name}).text
+        assert text.lstrip().startswith("<div")
+        for effort in harness.efforts:
+            assert f'value="{effort}"' in text
+        assert f"por defecto de {harness.label}" in text
+    # esfuerzo no válido para el harness se descarta
+    only_other = (
+        next(e for e in HARNESSES["claude"].efforts if e not in HARNESSES["antigravity"].efforts)
+        if set(HARNESSES["claude"].efforts) - set(HARNESSES["antigravity"].efforts)
+        else None
+    )
+    if only_other:
+        text = client.get(
+            "/harness-selector", params={"harness": "antigravity", "reasoning_effort": only_other}
+        ).text
+        assert f'value="{only_other}"' not in text
+
+
+def test_sse_stream(tmp_path):
+    def fake_video(url, **kw):
+        kw["log"]("uno <b>")
+        kw["log"]("dos")
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    job = app.state.jobs.submit({"url": VIDEO})
+    client = client_for(app)
+    with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
+        body = "".join(response.iter_text())
+    assert "event: log" in body
+    assert "<div>uno &lt;b&gt;</div>" in body
+    assert "<div>dos</div>" in body
+    assert "event: done" in body
+    assert body.index("event: done") > body.index("dos")
+    assert "Terminado" in body
+
+
+def test_job_not_found(tmp_path):
+    client = client_for(make_app(tmp_path))
+    assert client.get("/trabajos/nada").status_code == 404
+    assert client.get("/trabajos/nada/stream").status_code == 404

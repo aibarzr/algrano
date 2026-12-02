@@ -1,0 +1,32 @@
+<div class="harness-selector card" id="harness-selector">
+  {% if config_error %}<div class="flash error">Configuración: {{ config_error }}</div>{% endif %}
+  <div class="field">
+    <label for="harness">Harness</label>
+    <select id="harness" name="harness"
+            hx-get="/harness-selector" hx-trigger="change"
+            hx-target="closest .harness-selector" hx-swap="outerHTML"
+            hx-include="closest .harness-selector [name=reasoning_effort], closest .harness-selector [name=timeout]">
+      {% for name, h in harnesses.items() %}
+      <option value="{{ name }}" {% if name == selected %}selected{% endif %}>{{ h.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="model">Modelo</label>
+    <input type="text" id="model" name="model" value="{{ model }}" placeholder="{{ model_placeholder }}">
+  </div>
+  <div class="field">
+    <label for="reasoning_effort">Razonamiento</label>
+    <select id="reasoning_effort" name="reasoning_effort">
+      <option value="" {% if not effort %}selected{% endif %}>{{ effort_default or ("por defecto de " ~ harness.label) }}</option>
+      {% for e in efforts %}
+      <option value="{{ e }}" {% if e == effort %}selected{% endif %}>{{ e }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="timeout">Timeout por llamada (segundos)</label>
+    <input type="number" id="timeout" name="timeout" min="1" step="any" value="{{ timeout }}" placeholder="{{ timeout_placeholder }}">
+  </div>
+  <p class="hint">Los datos (transcripción del vídeo) se envían al proveedor de {{ harness.label }}.</p>
+</div>

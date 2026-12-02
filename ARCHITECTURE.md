@@ -4,7 +4,7 @@
 
 Convertir la URL de un vídeo en un resumen breve que permita decidir qué fragmentos merece la pena ver, y en un resumen desarrollado que explique el contenido sin necesidad de verlo. Cada punto importante debe poder comprobarse en un momento concreto del vídeo.
 
-El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA fue Codex CLI con una cuenta autenticada; ahora hay varias (Codex CLI, Claude Code y Antigravity), elegibles por configuración o con `--harness`. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper, otras plataformas y la interfaz gráfica quedan para después de validar el flujo.
+El MVP es una CLI local para vídeos individuales de YouTube con subtítulos accesibles. Aceptará subtítulos manuales y automáticos, conservará la transcripción y redactará el resumen en español. La primera integración de IA fue Codex CLI con una cuenta autenticada; ahora hay varias (Codex CLI, Claude Code y Antigravity), elegibles por configuración o con `--harness`. La fase 2 ampliará el flujo a canales completos. La transcripción de audio con Whisper y otras plataformas quedan para después de validar el flujo. Ya existe una interfaz web local (`uv run algrano ui`), descrita en [Interfaz web](#interfaz-web).
 
 ## Interfaz prevista
 
@@ -72,7 +72,7 @@ Crear el Markdown con título, enlace al vídeo, idioma y origen de la pista, id
 
 ## Organización del código
 
-El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Las llamadas al modelo se concentran en `src/algrano/harnesses/`: un módulo por CLI y una base común para la ejecución. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Cada CLI de agente (Codex, Claude Code y Antigravity) se instala y autentica por separado. Su uso con una cuenta depende del plan y sus límites.
+El paquete vive en `src/algrano/` y el comando se declara en `pyproject.toml`. El subcomando `ui` lanza la interfaz web de `src/algrano/web/`, que reutiliza el mismo pipeline. Durante la implementación, separar la descarga y normalización de subtítulos de la llamada al modelo y la generación de Markdown. Las llamadas al modelo se concentran en `src/algrano/harnesses/`: un módulo por CLI y una base común para la ejecución. Usar `argparse`, `subprocess`, `json` y `pathlib` de la biblioteca estándar. Gestionar `yt-dlp` con uv al introducir la descarga. Cada CLI de agente (Codex, Claude Code y Antigravity) se instala y autentica por separado. Su uso con una cuenta depende del plan y sus límites.
 
 ## Secuencia de implementación
 
@@ -103,3 +103,24 @@ Registrar el resultado de cada vídeo en `output/<slug-del-canal>/.algrano/catal
 Generar `output/<slug-del-canal>/_indice.md` a partir del catálogo local. Incluir título, fecha de publicación cuando esté disponible, idea central y enlace relativo al Markdown de cada vídeo completado. Mostrar también los vídeos pendientes, sin subtítulos o fallidos con su estado. Regenerar el índice al terminar el recorrido o al detenerse por un fallo del proveedor.
 
 Empezar con `--limit 10` en un canal real y medir el tiempo y cuántos vídeos tienen subtítulos aprovechables. Verificar que repetir la ejecución reutiliza los resúmenes, que una interrupción permite continuar y que un vídeo sin subtítulos o con error no impide procesar el siguiente. Abrir varios enlaces del índice y de los resúmenes antes de lanzar el histórico completo.
+
+## Interfaz web
+
+`uv run algrano ui` levanta una aplicación local en `src/algrano/web/`, construida con FastAPI, Jinja2 y htmx. Sin Node: htmx, su extensión SSE y el CSS viven en `static/`, así que no hay CDN y funciona sin conexión.
+
+Módulos:
+
+- `app.py`: `create_app(output, config_path)` monta las rutas, las plantillas, los estáticos y el middleware de seguridad. `serve()` arranca uvicorn en `127.0.0.1`.
+- `routes_library.py`, `routes_jobs.py` y `routes_settings.py`: rutas de cada área. Los fragmentos para htmx están en `templates/partials/`.
+- `library.py`: consultas de solo lectura sobre `output/` (canales, vídeos, búsqueda y detalle de un vídeo con su resumen y transcripción).
+- `jobs.py`: `JobManager`, que gestiona la cola de trabajos.
+- `config_io.py`: lectura y escritura de `algrano.toml`.
+
+Decisiones principales:
+
+- **Un único trabajador**: un hilo consume una cola FIFO. Los harnesses y la escritura del catálogo no admiten concurrencia. Cada trabajo llama a `process_video` o `process_channel` con los mismos parámetros que la CLI, y la resolución de ajustes (`cli.resolve_settings`) es la misma.
+- **Log en vivo**: el `log` del pipeline escribe en el buffer del trabajo. `GET /trabajos/{id}/stream` emite un evento SSE `log` por línea, escapada, y un evento `done` con el estado final.
+- **Cancelación**: el trabajo marca una bandera y el siguiente `log` lanza `KeyboardInterrupt`. `process_channel` ya captura esa excepción, guarda el catálogo y el índice, y la relanza. La cancelación surte efecto entre etapas; la llamada al harness en curso no se interrumpe.
+- **Historial en memoria**: los resultados quedan en disco, pero la lista de trabajos se pierde al reiniciar.
+- **Seguridad**: solo escucha en `127.0.0.1`. En los métodos que no son GET, HEAD u OPTIONS, el middleware exige que `Host` sea localhost y que `Origin`, si existe, también lo sea. Así se evitan las peticiones entre sitios (CSRF) y el DNS rebinding. Los datos externos (subtítulos, resúmenes) se muestran con autoescape de Jinja2.
+- **Configuración**: `config_io.save_config` serializa el TOML con un escritor mínimo (sin comentarios) y lo valida con `load_settings` sobre un temporal. Solo si es válido, copia el original a `algrano.toml.bak` y lo reemplaza con `write_atomic`.

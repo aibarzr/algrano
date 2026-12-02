@@ -57,6 +57,9 @@ class Settings:
     harnesses: Mapping[str, HarnessSettings] = field(default_factory=dict)
     # Avisos generados al cargar (p. ej. variables obsoletas); la CLI los imprime.
     warnings: tuple[str, ...] = ()
+    # Origen de cada valor: ("", clave) para claves globales, (harness, clave) para tablas.
+    # Los valores por defecto no tienen entrada.
+    origins: Mapping[tuple[str, str], str] = field(default_factory=dict)
 
     def table(self, name: str | None = None) -> HarnessSettings:
         return self.harnesses.get(name or self.harness, HarnessSettings())
@@ -170,7 +173,7 @@ def load_settings(
                 f"timeout debe ser mayor que 0 (valor {t:g}) en {origins[(name, 'timeout')]}."
             )
         harnesses[name] = HarnessSettings(**values)
-    return Settings(harness, timeout, harnesses, tuple(warnings))
+    return Settings(harness, timeout, harnesses, tuple(warnings), origins)
 
 
 def _env_vars() -> list[str]:

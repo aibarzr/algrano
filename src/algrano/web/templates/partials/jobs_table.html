@@ -1,0 +1,21 @@
+<div id="jobs-table" {% if jobs | selectattr("is_active") | list %}hx-get="/trabajos/tabla" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if jobs %}
+<table>
+  <thead><tr><th>Trabajo</th><th>URL</th><th>Tipo</th><th>Harness</th><th>Estado</th><th>Creado</th></tr></thead>
+  <tbody>
+  {% for job in jobs %}
+    <tr>
+      <td><a href="/trabajos/{{ job.id }}">{{ job.id }}</a></td>
+      <td>{{ job.params.url }}</td>
+      <td>{{ "Canal" if job.kind == "channel" else "Vídeo" }}</td>
+      <td>{{ job.harness }}</td>
+      <td>{% include "partials/status_badge.html" %}</td>
+      <td>{{ job.created.strftime("%H:%M:%S") }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No hay trabajos todavía. <a href="/nuevo">Crea uno</a>.</p>
+{% endif %}
+</div>

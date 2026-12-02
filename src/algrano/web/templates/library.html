@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Biblioteca{% endblock %}
+{% block content %}
+<h1>Biblioteca</h1>
+
+<form class="field" role="search" onsubmit="return true" action="/" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar vídeos por título…"
+         aria-label="Buscar por título" autocomplete="off"
+         hx-get="/" hx-trigger="input changed delay:250ms, search"
+         hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
+</form>
+
+<div id="results">
+{% if q.strip() %}
+  <h2>Resultados</h2>
+  {% if results %}
+  <table>
+    <thead><tr><th>Vídeo</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for r in results %}
+      <tr>
+        <td>{% if r.has_page %}<a href="/c/{{ r.channel_slug }}/{{ r.slug }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
+        <td><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
+        <td>{{ r.date_label }}</td>
+        <td><span class="badge {{ r.status }}">{{ statuses[r.status] }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Sin resultados para «{{ q }}».</p>
+  {% endif %}
+{% endif %}
+</div>
+
+<h2>Canales</h2>
+{% if channels %}
+<div class="grid">
+  {% for c in channels %}
+  <a class="card lib-card" href="/c/{{ c.slug }}">
+    <strong>{{ c.name }}</strong>
+    <div class="muted">{{ c.total }} vídeo{{ "" if c.total == 1 else "s" }}</div>
+    <div class="row lib-counts">
+      {% for s, label in statuses.items() %}{% if c.counts[s] %}
+      <span class="badge {{ s }}">{{ c.counts[s] }} {{ label }}</span>
+      {% endif %}{% endfor %}
+    </div>
+    {% if c.updated_at %}<div class="hint">Actualizado: {{ c.updated_at[:10] }}</div>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">Todavía no hay canales. <a href="/nuevo">Procesa un vídeo o un canal</a>.</p>
+{% endif %}
+
+{% if recent %}
+<h2>Últimos resúmenes</h2>
+{% for r in recent %}
+<div class="card">
+  <a href="/c/{{ r.channel_slug }}/{{ r.slug }}"><strong>{{ r.title }}</strong></a>
+  <span class="muted"> · {{ r.channel_name }} · {{ r.date_label }}</span>
+  {% if r.central_idea %}<p class="muted lib-idea">{{ r.central_idea }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

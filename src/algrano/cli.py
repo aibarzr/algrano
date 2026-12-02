@@ -136,22 +136,74 @@ def run_video(args: argparse.Namespace, settings: Settings, log: Log) -> int:
     return 0
 
 
+def resolve_settings(
+    config_path: Path | None,
+    harness: str | None = None,
+    model: str | None = None,
+    reasoning_effort: str | None = None,
+    timeout: float | None = None,
+) -> Settings:
+    """Carga la configuración y aplica los overrides. No imprime; los avisos van en `warnings`."""
+    settings = load_settings(config_path)
+    return settings.override(
+        harness=harness, model=model, reasoning_effort=reasoning_effort, timeout=timeout
+    )
+
+
+def build_ui_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="algrano ui", description="Abre la interfaz web local de AlGrano."
+    )
+    parser.add_argument(
+        "--output", default="output", help="carpeta de salida (por defecto: output)"
+    )
+    parser.add_argument(
+        "--config", help="ruta del archivo TOML de configuración (por defecto: algrano.toml)"
+    )
+    parser.add_argument(
+        "--port", type=_positive_int, default=8765, help="puerto local (por defecto: 8765)"
+    )
+    parser.add_argument(
+        "--no-browser", action="store_true", help="no abre el navegador automáticamente"
+    )
+    return parser
+
+
+def run_ui(argv: list[str]) -> int:
+    args = build_ui_parser().parse_args(argv)
+    from algrano.web.app import serve
+
+    try:
+        serve(
+            Path(args.output),
+            Path(args.config) if args.config else None,
+            args.port,
+            not args.no_browser,
+        )
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    raw = sys.argv[1:] if argv is None else argv
+    if raw and raw[0] == "ui":
+        return run_ui(list(raw[1:]))
+    args = build_parser().parse_args(raw)
 
     def log(message: str) -> None:
         print(f"algrano: {message}", file=sys.stderr)
 
     try:
-        settings = load_settings(Path(args.config) if args.config else None)
+        settings = resolve_settings(
+            Path(args.config) if args.config else None,
+            args.harness,
+            args.model,
+            args.reasoning_effort,
+            args.timeout,
+        )
         for warning in settings.warnings:
             print(f"algrano: {warning}", file=sys.stderr)
-        settings = settings.override(
-            harness=args.harness,
-            model=args.model,
-            reasoning_effort=args.reasoning_effort,
-            timeout=args.timeout,
-        )
         kind = classify_url(args.url)
         active = settings.active()
         label = get_harness(active.harness).label

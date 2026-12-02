@@ -1,0 +1,287 @@
+"""Consultas de solo lectura sobre output/ para la biblioteca."""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from algrano.models import Summary, Transcript
+from algrano.render import format_timestamp, point_links
+from algrano.storage import (
+    Store,
+    catalog_path,
+    read_json,
+    summary_json_path,
+    transcript_path,
+)
+from algrano.urls import canonical_video_url
+
+STATUSES = ("summarized", "pending", "no_subtitles", "failed")
+STATUS_LABELS = {
+    "summarized": "resumido",
+    "pending": "pendiente",
+    "no_subtitles": "sin subtítulos",
+    "failed": "fallido",
+}
+
+
+def _dict(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _read(path: Path) -> object | None:
+    try:
+        return read_json(path)
+    except (OSError, ValueError):
+        return None
+
+
+def parse_date(upload_date: str | None) -> date | None:
+    if not upload_date or len(upload_date) != 8 or not upload_date.isdigit():
+        return None
+    try:
+        return date(int(upload_date[:4]), int(upload_date[4:6]), int(upload_date[6:8]))
+    except ValueError:
+        return None
+
+
+def format_date(upload_date: str | None) -> str:
+    parsed = parse_date(upload_date)
+    return parsed.isoformat() if parsed else "—"
+
+
+def _sort_key(row: dict) -> tuple[int, int, str]:
+    parsed = parse_date(row.get("upload_date"))
+    if parsed is None:
+        return (1, 0, row["title"].lower())
+    return (0, -parsed.toordinal(), row["title"].lower())
+
+
+def _find_channel(store: Store, slug: str) -> tuple[Path, dict] | None:
+    """Solo canales registrados: el slug nunca se usa para construir rutas sin validar."""
+    for directory, meta in store.channels():
+        if directory.name == slug:
+            return directory, meta
+    return None
+
+
+def _channel_url(meta: dict, catalog: dict) -> str | None:
+    if catalog.get("channel_url"):
+        return str(catalog["channel_url"])
+    if meta.get("channel_id"):
+        return f"https://www.youtube.com/channel/{meta['channel_id']}"
+    return None
+
+
+def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
+    """Canal con sus vídeos (catálogo + procesados sueltos), por fecha desc."""
+    found = _find_channel(store, slug)
+    if found is None:
+        return None
+    directory, meta = found
+    catalog = _dict(_read(catalog_path(directory)))
+    registered: dict[str, str] = {
+        str(k): str(v) for k, v in _dict(meta.get("videos")).items() if isinstance(v, str)
+    }
+    rows: dict[str, dict] = {}
+    for video_id, item in _dict(catalog.get("videos")).items():
+        item = _dict(item)
+        vslug = registered.get(video_id)
+        if not vslug and item.get("summary_file"):
+            vslug = Path(str(item["summary_file"])).stem
+        rows[video_id] = {
+            "video_id": video_id,
+            "slug": vslug,
+            "title": item.get("title") or video_id,
+            "url": item.get("url") or canonical_video_url(video_id),
+            "upload_date": item.get("upload_date"),
+            "status": item.get("status") if item.get("status") in STATUSES else "pending",
+            "reason": item.get("reason"),
+            "central_idea": item.get("central_idea"),
+        }
+    for video_id, vslug in registered.items():
+        if video_id in rows:
+            continue
+        info = _dict(_read(store.video_dir(directory, vslug) / "video.json"))
+        visible = store.visible_summary_path(directory, vslug).is_file()
+        rows[video_id] = {
+            "video_id": video_id,
+            "slug": vslug,
+            "title": info.get("title") or vslug,
+            "url": info.get("url") or canonical_video_url(video_id),
+            "upload_date": info.get("upload_date"),
+            "status": "summarized" if visible else "pending",
+            "reason": None,
+            "central_idea": None,
+        }
+    videos = sorted(rows.values(), key=_sort_key)
+    for row in videos:
+        row["date_label"] = format_date(row["upload_date"])
+        # Solo se enlaza a la página de vídeo si hay resumen que mostrar.
+        row["has_page"] = bool(
+            row["slug"]
+            and row["status"] == "summarized"
+            and store.video_dir(directory, row["slug"]).is_dir()
+        )
+    counts = {s: 0 for s in STATUSES}
+    for row in videos:
+        counts[row["status"]] += 1
+    return {
+        "name": meta.get("name") or directory.name,
+        "slug": directory.name,
+        "url": _channel_url(meta, catalog),
+        "counts": counts,
+        "total": len(videos),
+        "updated_at": catalog.get("updated_at"),
+        "videos": videos,
+    }
+
+
+def list_channels(store: Store) -> list[dict[str, Any]]:
+    out = []
+    for directory, _ in store.channels():
+        data = channel_videos(store, directory.name)
+        if data:
+            out.append({k: v for k, v in data.items() if k != "videos"})
+    out.sort(key=lambda c: str(c["name"]).lower())
+    return out
+
+
+def _tracks(store: Store, channel_dir: Path, video_slug: str) -> list[tuple[str, float]]:
+    """(clave, mtime del summary.json) de cada pista con resumen, la más reciente primero."""
+    found = []
+    vdir = store.video_dir(channel_dir, video_slug)
+    if not vdir.is_dir():
+        return []
+    for child in vdir.iterdir():
+        path = summary_json_path(child)
+        if child.is_dir() and path.is_file():
+            found.append((child.name, path.stat().st_mtime))
+    found.sort(key=lambda t: (-t[1], t[0]))
+    return found
+
+
+def video_detail(
+    store: Store, channel_slug: str, video_slug: str, track_key: str | None = None
+) -> dict[str, Any] | None:
+    found = _find_channel(store, channel_slug)
+    if found is None:
+        return None
+    directory, meta = found
+    registered = {str(v) for v in _dict(meta.get("videos")).values()}
+    if video_slug not in registered:
+        return None
+    info = _dict(_read(store.video_dir(directory, video_slug) / "video.json"))
+    tracks = _tracks(store, directory, video_slug)
+    if not tracks:
+        return None
+    keys = [k for k, _ in tracks]
+    selected = track_key if track_key in keys else keys[0]
+    tdir = store.video_dir(directory, video_slug) / selected
+    try:
+        summary = Summary.from_dict(json.loads(summary_json_path(tdir).read_text("utf-8")))
+        transcript = Transcript.from_dict(json.loads(transcript_path(tdir).read_text("utf-8")))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+    def enrich(point) -> dict:
+        links = point_links(transcript, point)
+        return {
+            "text": point.text,
+            "links": [{"label": a, "seconds": b, "url": c} for a, b, c in links],
+        }
+
+    cited = {
+        sid
+        for p in (*summary.overview, *summary.key_points, *summary.examples)
+        for sid in p.segment_ids
+    }
+    ids = {s.id for s in transcript.segments}
+    cited &= ids
+    video_id = info.get("video_id") or transcript.video_id
+    return {
+        "channel_slug": directory.name,
+        "channel_name": meta.get("name") or directory.name,
+        "slug": video_slug,
+        "video_id": video_id,
+        "title": info.get("title") or transcript.title,
+        "url": info.get("url") or transcript.url,
+        "date_label": format_date(info.get("upload_date")),
+        "duration": format_timestamp(int(info["duration"]) * 1000)
+        if isinstance(info.get("duration"), int)
+        else None,
+        "tracks": [
+            {"key": k, "lang": k.rsplit("-", 1)[0], "auto": k.endswith("-auto")} for k in keys
+        ],
+        "track": selected,
+        "lang": transcript.lang,
+        "auto": transcript.origin == "auto",
+        "legacy": not summary.overview,
+        "central_idea": summary.central_idea,
+        "overview": [enrich(p) for p in summary.overview],
+        "key_points": [enrich(p) for p in summary.key_points],
+        "examples": [enrich(p) for p in summary.examples],
+        "cited": cited,
+        "segments": [
+            {
+                "id": s.id,
+                "label": format_timestamp(s.start_ms),
+                "seconds": max(s.start_ms, 0) // 1000,
+                "text": s.text,
+                "cited": s.id in cited,
+            }
+            for s in transcript.segments
+        ],
+    }
+
+
+def recent_summaries(store: Store, n: int = 8) -> list[dict[str, Any]]:
+    candidates = []
+    for directory, meta in store.channels():
+        for vslug in {str(v) for v in _dict(meta.get("videos")).values()}:
+            tracks = _tracks(store, directory, vslug)
+            if tracks:
+                candidates.append((tracks[0][1], directory, meta, vslug, tracks[0][0]))
+    candidates.sort(key=lambda c: -c[0])
+    out = []
+    for mtime, directory, meta, vslug, key in candidates[:n]:
+        vdir = store.video_dir(directory, vslug)
+        info = _dict(_read(vdir / "video.json"))
+        summary = _dict(_read(summary_json_path(vdir / key)))
+        out.append(
+            {
+                "channel_slug": directory.name,
+                "channel_name": meta.get("name") or directory.name,
+                "slug": vslug,
+                "title": info.get("title") or vslug,
+                "central_idea": summary.get("central_idea"),
+                "date_label": format_date(info.get("upload_date")),
+                "mtime": mtime,
+            }
+        )
+    return out
+
+
+def _norm(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return re.sub(r"\s+", " ", "".join(c for c in decomposed if not unicodedata.combining(c)))
+
+
+def search(store: Store, q: str, limit: int = 50) -> list[dict[str, Any]]:
+    needle = _norm(q.strip())
+    if not needle:
+        return []
+    hits = []
+    for channel in list_channels(store):
+        data = channel_videos(store, channel["slug"])
+        for row in data["videos"] if data else []:
+            if needle in _norm(row["title"]):
+                hits.append(
+                    {**row, "channel_slug": channel["slug"], "channel_name": channel["name"]}
+                )
+    hits.sort(key=_sort_key)
+    return hits[:limit]
