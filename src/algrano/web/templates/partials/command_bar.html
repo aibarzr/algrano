@@ -5,10 +5,11 @@
 <form class="command-form" method="post" action="/trabajos"
       hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
       hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }">
+  <label for="url" class="command-label">URL del vídeo o canal de YouTube</label>
   <div class="command-bar">
     {{ icon("search", 20, "muted") }}
     <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required{% if url_autofocus is defined and url_autofocus %} autofocus{% endif %} autocomplete="off"
-           aria-label="URL de YouTube" placeholder="Pega una URL de vídeo o canal de YouTube"
+           placeholder="Pega una URL de vídeo o canal de YouTube"
            hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
            hx-include="#limit" hx-target="#detect" hx-swap="innerHTML">
     <span id="detect" class="detect"></span>

@@ -608,3 +608,17 @@ def test_fecha_filter_formats_short_spanish_dates():
     assert fecha("20260105") == "5 ene 2026"
     assert fecha(date(2026, 3, 9)) == "9 mar 2026"
     assert fecha(None) == "—" and fecha("x") == "—"
+
+
+def test_home_forms_have_visible_labels_and_status_lines(client):
+    html = client.get("/").text
+    assert '<label for="url" class="command-label">' in html
+    assert '<label for="lib-q" class="command-label">Buscar vídeos</label>' in html
+    assert 'id="search-status"' in html and 'role="status"' in html
+    assert 'id="command-error" class="command-error" aria-live="polite"' in html
+
+
+def test_search_status_counts_results(client):
+    html = client.get("/", params={"q": "Video"}).text
+    status = html.split('id="search-status"', 1)[1].split("</span>", 1)[0]
+    assert "resultado" in status

@@ -53,17 +53,18 @@
     {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
     {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
     {% if orden %}<input type="hidden" name="orden" value="{{ orden }}">{% endif %}
-    <label for="lib-q" class="sr-only">Buscar vídeos por título, categoría o etiqueta</label>
+    <label for="lib-q" class="command-label">Buscar vídeos</label>
     <input type="search" id="lib-q" name="q" value="{{ q }}" placeholder="Buscar vídeos por título, categoría o etiqueta…"
            autocomplete="off"
            hx-get="/" hx-include="closest form" hx-trigger="input changed delay:250ms, search"
-           hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
+           hx-target="#results" hx-select="#results" hx-select-oob="#search-status" hx-swap="outerHTML" hx-push-url="false">
+    <span id="search-status" class="sr-only" role="status">{% if q.strip() or filtered %}{% set n = pager.total if pager is defined and pager else results|length %}{{ n }} resultado{{ "" if n == 1 else "s" }}{% endif %}</span>
   </form>
 
   {% set show_relabel = channels|length > 0 %}
   {% include "partials/label_panel.html" %}
 
-  <div id="results" aria-live="polite">
+  <div id="results">
   {% if q.strip() or filtered %}
     <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
     {% if results %}

@@ -10,7 +10,11 @@ The review combines three things:
 
 Motion items follow Emil Kowalski's design-engineering guidance.
 
-**Status (2026-12-02): all items done**, merged through PRs #9–#16. One checker result stays open on purpose. `focus-visible` on `#url` is a checker limitation: focus is shown by the command bar's border and glow, which the checker doesn't measure because it only looks at the input's own box. `field-label` stays waived as described below.
+**Status (2026-12-02): all items done**, merged through PRs #9–#17. Verified by rerunning the taste-skill checker on the merged home and video pages, at 1440, 390 and 320px wide. Every check tied to a checklist item passes: `text-contrast`, `tap-size`, `off-viewport`, `off-grid`, `button-styles`, `focus-visible`, `field-label`, `skip-link`, `form-fields`, `orphan`, `body-size`, `progress-bar` and `nav-family`.
+
+Two warnings remain on purpose:
+- `cut-text` on the home page is the intended 2-line clamp of recent-summary descriptions.
+- `off-grid` on the video page is the "Resumen" heading inside the summary card's padding.
 
 The source tag after each item says where it came from:
 
@@ -18,10 +22,7 @@ The source tag after each item says where it came from:
 - **measured**: reported by the checker
 - **code**: found by reading the source
 
-Some checker rules were ignored on purpose because they are meant for marketing sites: hero fill, one section per screen, photos, effects, entrance animations, CTAs and share tags. Two checker results were judged wrong for this app:
-
-- `menu-toggle` on the theme button: it is not a menu.
-- `field-label` on the URL command bar: a placeholder plus `aria-label` is the normal pattern for a command bar.
+Some checker rules were ignored on purpose because they are meant for marketing sites: hero fill, one section per screen, photos, effects, entrance animations, CTAs and share tags. One checker result was judged wrong for this app: `menu-toggle` on the theme button, which is not a menu. The URL bar and the library search now have visible labels.
 
 ---
 
