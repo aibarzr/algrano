@@ -121,3 +121,30 @@ def test_nearby_citations_collapse_into_one_link() -> None:
     )
     md = render_markdown(_transcript(segments=segments), summary)
     assert f"1. P ([0:00]({URL}&t=0s), [1:40]({URL}&t=100s))" in md
+
+
+def test_overview_section_order_links_and_paragraphs() -> None:
+    summary = Summary(
+        central_idea="Idea.",
+        key_points=[Point(text="Clave", segment_ids=[1])],
+        overview=[
+            Point(text="Primer párrafo", segment_ids=[2]),
+            Point(text="Segundo párrafo", segment_ids=[3]),
+        ],
+    )
+    out = render_markdown(_transcript(), summary)
+    assert out.index("## Idea central") < out.index("## Resumen") < out.index("## Puntos clave")
+    assert (
+        "## Resumen\n"
+        f"Primer párrafo ([1:01]({URL}&t=61s))\n"
+        "\n"
+        f"Segundo párrafo ([1:02:05]({URL}&t=3725s))\n"
+        "\n"
+        "## Puntos clave"
+    ) in out
+
+
+def test_overview_section_omitted_when_empty() -> None:
+    summary = Summary(central_idea="Idea.", key_points=[Point(text="Clave", segment_ids=[1])])
+    assert summary.overview == []
+    assert "## Resumen" not in render_markdown(_transcript(), summary)

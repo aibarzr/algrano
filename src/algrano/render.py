@@ -63,6 +63,9 @@ def render_markdown(transcript: Transcript, summary: Summary) -> str:
     ## Idea central
     <central_idea>
 
+    ## Resumen   (solo si hay; un párrafo por punto de overview, separados por línea en blanco)
+    <texto> ([mm:ss](<timestamp_url>), ...)
+
     ## Puntos clave
     1. <texto> ([mm:ss](<timestamp_url>), [mm:ss](...))
     ## Ejemplos   (solo si hay)
@@ -81,6 +84,10 @@ def render_markdown(transcript: Transcript, summary: Summary) -> str:
 
     blocks = ["\n\n".join(header)]
     blocks.append(f"## Idea central\n{summary.central_idea}")
+
+    if summary.overview:
+        paragraphs = "\n\n".join(_render_point(transcript, point) for point in summary.overview)
+        blocks.append(f"## Resumen\n{paragraphs}")
 
     key_points = "\n".join(
         f"{number}. {_render_point(transcript, point)}"

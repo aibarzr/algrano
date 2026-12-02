@@ -1,6 +1,6 @@
 # AlGrano
 
-AlGrano convierte una URL de YouTube en un resumen en español con enlaces a los momentos clave del vídeo. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
+AlGrano convierte una URL de YouTube en un resumen en español, con un resumen desarrollado y enlaces a los momentos clave del vídeo. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Requisitos
 
@@ -25,7 +25,7 @@ El comando imprime la ruta del resumen, por ejemplo `output/mi-canal/video-guay-
 | Opción | Efecto |
 |---|---|
 | `--lang CODIGO` | Idioma de la pista de subtítulos. Por defecto busca español y luego inglés, prefiriendo pistas manuales. |
-| `--refresh-summary` | Regenera el resumen con la transcripción guardada. |
+| `--refresh-summary` | Regenera el resumen con la transcripción guardada. Sirve también para añadir el resumen desarrollado a resúmenes antiguos que no lo tienen. |
 | `--output DIR` | Carpeta de salida (por defecto `output/`). |
 | `--harness {codex,claude,antigravity}` | CLI que genera el resumen en esta ejecución. Por defecto, `codex`. |
 | `--model MODELO` (alias `--codex-model`) | Modelo del harness activo. Por defecto, el de cada CLI. |

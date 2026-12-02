@@ -78,6 +78,11 @@ def process_video(
     if existing is not None:
         log("Reutilizando resumen")
         summary = Summary.from_dict(existing)
+        if not summary.overview:
+            log(
+                "El resumen guardado no incluye el resumen detallado; "
+                "usa --refresh-summary para generarlo"
+            )
     else:
         log("Generando resumen…")
         summary = summarize(transcript, llm, log=log)

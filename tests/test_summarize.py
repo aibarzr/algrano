@@ -1,7 +1,8 @@
 import pytest
 
-from algrano.models import InvalidSummaryError, Segment, Transcript
+from algrano.models import InvalidSummaryError, Segment, Summary, Transcript
 from algrano.summarize import (
+    MAX_OVERVIEW_PARAGRAPHS,
     SUMMARY_SCHEMA,
     build_prompt,
     format_segments,
@@ -21,11 +22,12 @@ def point(text="p", ids=(1,)):
     return {"text": text, "segment_ids": list(ids)}
 
 
-def resp(ids=(1,), n_points=1, examples=()):
+def resp(ids=(1,), n_points=1, examples=(), n_overview=1):
     return {
         "central_idea": "idea",
         "key_points": [point(f"p{i}", ids) for i in range(n_points)],
         "examples": [point("e", ids) for _ in examples],
+        "overview": [point(f"párrafo {i}", ids) for i in range(n_overview)],
     }
 
 
@@ -41,6 +43,11 @@ def test_schema_strict():
 
     check(SUMMARY_SCHEMA)
     assert SUMMARY_SCHEMA["properties"]["key_points"]["maxItems"] == 5
+
+
+def test_schema_includes_overview():
+    assert "overview" in SUMMARY_SCHEMA["required"]
+    assert SUMMARY_SCHEMA["properties"]["overview"]["maxItems"] == MAX_OVERVIEW_PARAGRAPHS
 
 
 def test_format_segments():
@@ -78,6 +85,34 @@ def test_too_many_points():
         summarize(make_transcript(), lambda p, s: resp((1,), 6))
 
 
+def test_empty_overview():
+    with pytest.raises(InvalidSummaryError, match="overview"):
+        validate_summary(resp(n_overview=0), {1})
+    data = resp()
+    del data["overview"]
+    with pytest.raises(InvalidSummaryError, match="overview"):
+        validate_summary(data, {1})
+
+
+def test_too_many_overview_paragraphs():
+    with pytest.raises(InvalidSummaryError, match="overview"):
+        validate_summary(resp(n_overview=MAX_OVERVIEW_PARAGRAPHS + 1), {1})
+    assert len(validate_summary(resp(n_overview=MAX_OVERVIEW_PARAGRAPHS), {1}).overview) == 8
+
+
+def test_overview_unknown_segment_id():
+    data = resp()
+    data["overview"] = [point("p", (99,))]
+    with pytest.raises(InvalidSummaryError, match="99"):
+        validate_summary(data, {1})
+
+
+def test_summary_from_dict_without_overview():
+    s = Summary.from_dict({"central_idea": "i", "key_points": []})
+    assert s.overview == []
+    assert Summary("i", []).overview == []
+
+
 def test_empty_segment_ids():
     with pytest.raises(InvalidSummaryError):
         validate_summary(resp(()), {1})
@@ -102,19 +137,23 @@ def test_chunked():
         ]
         if "resultados_parciales" in prompt:
             return resp((10, 1))
-        return resp((ids[0], ids[-1]))
+        r = resp((ids[0], ids[-1]))
+        r["overview"] = [point(f"narración bloque {ids[0]}", (ids[0],))]
+        return r
 
     logs = []
-    s = summarize(t, llm, max_chars=1100, log=logs.append)
+    s = summarize(t, llm, max_chars=2000, log=logs.append)
     block_prompts = prompts[:-1]
     assert logs[0].startswith(f"Transcripción larga: {len(block_prompts)} bloques")
     assert logs[-1] == "Sintetizando resumen final…"
     assert len(block_prompts) >= 2
     assert "resultados_parciales" in prompts[-1]
     assert "[10] " in prompts[-1] and "[1] " in prompts[-1]
+    assert "párrafo: narración bloque 1 (segmentos: 1)" in prompts[-1]
+    assert "única narración coherente" in prompts[-1]
     seen = []
     for bp in block_prompts:
-        assert len(bp) <= 1100
+        assert len(bp) <= 2000
         seen += [
             int(i) for i in __import__("re").findall(r"^\[(\d+)\]", bp, flags=__import__("re").M)
         ]
@@ -125,4 +164,4 @@ def test_chunked():
 def test_chunked_block_cites_foreign_id():
     t = make_transcript(10, text="x" * 80)
     with pytest.raises(InvalidSummaryError):
-        summarize(t, lambda p, s: resp((10,)), max_chars=1100)
+        summarize(t, lambda p, s: resp((10,)), max_chars=2000)
