@@ -83,6 +83,39 @@ def _sort_key(row: dict) -> tuple[int, int, str]:
     return (0, -parsed.toordinal(), row["title"].lower())
 
 
+ORDERS = ("fecha", "-fecha", "titulo")
+PAGE_SIZE = 50
+
+
+def sort_rows(rows: list[dict], orden: str = "", summarized_first: bool = False) -> list[dict]:
+    """Ordena filas: fecha (recientes primero), -fecha (antiguas primero) o titulo (A-Z).
+
+    Sin orden explícito, fecha desc; con `summarized_first` los resumidos van antes.
+    """
+    if orden == "titulo":
+        return sorted(rows, key=lambda r: (_norm(r["title"]), r.get("video_id") or ""))
+    if orden == "-fecha":
+
+        def key(row: dict) -> tuple[int, int, str]:
+            parsed = parse_date(row.get("upload_date"))
+            if parsed is None:
+                return (1, 0, row["title"].lower())
+            return (0, parsed.toordinal(), row["title"].lower())
+
+        return sorted(rows, key=key)
+    ordered = sorted(rows, key=_sort_key)
+    if summarized_first and not orden:
+        ordered.sort(key=lambda r: r["status"] != "summarized")
+    return ordered
+
+
+def paginate(rows: list[dict], page: int, size: int = PAGE_SIZE) -> tuple[list[dict], int, int]:
+    """(filas de la página, página efectiva, total de páginas); la página se acota al rango."""
+    pages = max(1, math.ceil(len(rows) / size))
+    page = min(max(page, 1), pages)
+    return rows[(page - 1) * size : page * size], page, pages
+
+
 def _find_channel(store: Store, slug: str) -> tuple[Path, dict] | None:
     """Solo canales registrados: el slug nunca se usa para construir rutas sin validar."""
     for directory, meta in store.channels():
@@ -307,8 +340,10 @@ def recent_summaries(store: Store, n: int = 8) -> list[dict[str, Any]]:
         vdir = store.video_dir(directory, vslug)
         info = _dict(_read(vdir / "video.json"))
         summary = _dict(_read(summary_json_path(vdir / key)))
+        video_ids = {str(v): str(k) for k, v in _dict(meta.get("videos")).items()}
         out.append(
             {
+                "video_id": info.get("video_id") or video_ids.get(vslug),
                 "channel_slug": directory.name,
                 "channel_name": meta.get("name") or directory.name,
                 "slug": vslug,
@@ -326,15 +361,19 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", "".join(c for c in decomposed if not unicodedata.combining(c)))
 
 
-def search(store: Store, q: str, limit: int = 50) -> list[dict[str, Any]]:
+def matches(row: dict, q: str) -> bool:
+    """La fila encaja con la búsqueda si q aparece en título, categoría o alguna etiqueta."""
     needle = _norm(q.strip())
     if not needle:
+        return False
+    haystack = [row["title"], row.get("category") or "", *row.get("tags", [])]
+    return any(needle in _norm(text) for text in haystack)
+
+
+def search(store: Store, q: str, limit: int = 50) -> list[dict[str, Any]]:
+    if not q.strip():
         return []
-    hits = []
-    for row in _all_rows(store):
-        haystack = [row["title"], row.get("category") or "", *row.get("tags", [])]
-        if any(needle in _norm(text) for text in haystack):
-            hits.append(row)
+    hits = [row for row in _all_rows(store) if matches(row, q)]
     hits.sort(key=_sort_key)
     return hits[:limit]
 

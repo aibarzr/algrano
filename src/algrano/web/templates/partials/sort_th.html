@@ -1,0 +1,11 @@
+{#- Cabecera de tabla ordenable. sort: {orden, fecha_url, titulo_url}; key: "fecha" o "titulo". -#}
+{% macro sort_th(label, key, sort) -%}
+{%- if key == "fecha" -%}
+  {%- set state = "descending" if sort.orden in ("", "fecha") else ("ascending" if sort.orden == "-fecha" else "none") -%}
+  {%- set url = sort.fecha_url -%}
+{%- else -%}
+  {%- set state = "ascending" if sort.orden == "titulo" else "none" -%}
+  {%- set url = sort.titulo_url -%}
+{%- endif -%}
+<th scope="col" aria-sort="{{ state }}"><a class="sort-link" href="{{ url }}">{{ label }}{% if state == "descending" %} <span aria-hidden="true">↓</span>{% elif state == "ascending" %} <span aria-hidden="true">↑</span>{% endif %}</a></th>
+{%- endmacro %}
