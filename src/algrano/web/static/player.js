@@ -39,13 +39,26 @@
   }
 
   function closeMini() {
-    if (player && player.destroy) player.destroy();
-    player = null;
-    if (mini) mini.remove();
+    var el = mini, p = player;
     mini = null;
+    player = null;
     document.body.classList.remove("has-mini-player");
     if (lastChip) lastChip.classList.remove("active");
     lastChip = null;
+    if (!el) return;
+    if (p && p.pauseVideo) { try { p.pauseVideo(); } catch (e) {} }
+    var frame = el.querySelector("#mini-frame");
+    if (frame) frame.removeAttribute("id");
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      if (p && p.destroy) { try { p.destroy(); } catch (e) {} }
+      el.remove();
+    }
+    el.classList.add("closing");
+    el.addEventListener("transitionend", function (e) { if (e.target === el && e.propertyName === "opacity") finish(); });
+    setTimeout(finish, 220);
   }
 
   function openMini() {
