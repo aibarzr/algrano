@@ -53,6 +53,38 @@
       try { localStorage.setItem('algrano-theme', t); } catch (e) {}
     });
   </script>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text" class="muted"></p>
+    <div class="row lib-dialog-actions">
+      <button type="button" class="btn" id="confirm-cancel">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">Continuar</button>
+    </div>
+  </dialog>
+  <script>
+    // Confirmación: <button data-confirm="texto" data-confirm-title="Título"> abre #confirm-dialog.
+    (function () {
+      var dlg = document.getElementById('confirm-dialog');
+      var pending = null;
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-confirm]');
+        if (!b || !b.form || !dlg.showModal) return;
+        e.preventDefault();
+        pending = b;
+        document.getElementById('confirm-title').textContent = b.dataset.confirmTitle || 'Confirmar';
+        document.getElementById('confirm-text').textContent = b.dataset.confirm;
+        document.getElementById('confirm-ok').textContent = b.dataset.confirmOk || 'Continuar';
+        dlg.showModal();
+      });
+      document.getElementById('confirm-cancel').addEventListener('click', function () { dlg.close(); });
+      document.getElementById('confirm-ok').addEventListener('click', function () {
+        var b = pending; pending = null;
+        dlg.close();
+        if (b) b.form.requestSubmit(b);
+      });
+      dlg.addEventListener('close', function () { pending = null; });
+    })();
+  </script>
   <script>
     // Estado pendiente para formularios POST normales (los de htmx usan hx-disabled-elt).
     document.addEventListener('submit', function (e) {

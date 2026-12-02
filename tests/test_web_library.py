@@ -421,12 +421,14 @@ def test_relabel_buttons_on_pages(labeled):
     assert 'action="/trabajos/reclasificar"' in video
     assert 'name="video" value="video-legacy"' in video
     assert 'name="force" value="1"' in video  # manual: pide confirmación y fuerza
+    assert "data-confirm=" in video and 'id="confirm-dialog"' in video and "onclick" not in video.split("relabel-form")[1][:600]
     auto = labeled.get("/c/demo/video-uno").text
     assert 'name="force"' not in auto
     channel = labeled.get("/c/demo").text
     assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
     home = labeled.get("/").text
     assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home
+    assert 'data-confirm-title="Reclasificar todo"' in home and "confirm('" not in home
 
 
 def test_video_header_toolbar_and_reason_in_form(labeled):
