@@ -25,14 +25,19 @@ El logotipo se compone de dos elementos indisociables en su versión principal:
 
 ## 3. Variantes y Archivos Oficiales
 
-Los recursos vectoriales con fondo transparente (canal alfa) se almacenan en `public/brand/`:
+Los recursos vectoriales con fondo transparente (canal alfa) se almacenan en dos carpetas según su contexto de uso:
+
+* `src/algrano/web/static/brand/`: versiones de la aplicación web. El wordmark es texto vivo con la fuente Plus Jakarta Sans incluida en el proyecto.
+* `assets/brand/`: versiones para el README y GitHub. El wordmark está convertido a trazados, por lo que no depende de ninguna fuente instalada.
 
 | Variante | Archivo | Uso recomendado |
 | :--- | :--- | :--- |
 | **Principal (Dark Mode)** | `logo-dark.svg` | Fondos oscuros (`#0A0A0A` a `#1E1E22`). Texto en blanco puro (`#FFFFFF`) + isotipo esmeralda (`#10B981`). |
 | **Positivo (Light Mode)** | `logo-light.svg` | Fondos claros (`#FAFAFA` a `#FFFFFF`) y documentación impresa. Texto en carbón (`#09090B`) + isotipo esmeralda (`#10B981`). |
 | **Isotipo aislado** | `icon.svg` | Favicons (`16×16px`, `32×32px`), avatar del repositorio en GitHub, iconos de aplicación y espacios cuadrados reducidos. |
-| **Con Tagline (Lockup)** | `logo-lockup-*.svg` | Cabeceras de presentación, banners sociales (Open Graph) y pantallas de bienvenida. |
+| **Isotipo simplificado** | `icon-simple.svg` | Tamaños inferiores a `24px`: un solo punto sólido sin haces interiores (ver sección 4.2). |
+| **Con Tagline (Lockup)** | `lockup-dark.svg` / `lockup-light.svg` | Cabeceras de presentación y pantallas de bienvenida. |
+| **Vista previa social** | `social-preview.png` | Imagen de GitHub para redes sociales y Open Graph (`1280×640px`). |
 
 ---
 
