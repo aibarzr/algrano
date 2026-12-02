@@ -103,14 +103,15 @@ uv run algrano ui
 uv run algrano ui --output DIR --config RUTA --port 8765 --no-browser
 ```
 
-Arranca una aplicación web local en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. Pantallas:
+Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. Pantallas:
 
-- **Biblioteca**: canales con el número de vídeos por estado, buscador por título y últimos resúmenes.
+- **Biblioteca** (inicio): una barra de comandos donde pegas la URL de un vídeo o de un canal, y debajo los canales con sus contadores por estado, un filtro por título y los resúmenes recientes.
 - **Canal**: vídeos del catálogo, filtrables por estado, y acciones para procesar los nuevos (con límite) o reintentar los pendientes y fallidos.
-- **Vídeo**: reproductor de YouTube incrustado con el resumen debajo. Al pulsar una marca de tiempo, el reproductor salta a ese momento. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen.
-- **Nuevo trabajo**: pega una URL de vídeo o de canal; la interfaz indica cuál es y ofrece idioma, refresh, límite (solo para canales) y harness, modelo y razonamiento.
-- **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal.
+- **Vídeo**: resumen a ancho de lectura. Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen.
+- **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal. La barra de comandos ofrece idioma, refresh, límite (solo para canales) y harness, modelo y razonamiento en «Opciones».
 - **Ajustes**: editor de `algrano.toml`. Junto a cada campo aparecen el valor efectivo y su origen (TOML, `.env` o entorno).
+
+El conmutador de la cabecera alterna entre tema oscuro y claro; por defecto sigue el del sistema y la elección se guarda en el navegador. Las fuentes (Plus Jakarta Sans, Inter y JetBrains Mono) y los iconos se sirven desde el propio proyecto.
 
 Notas:
 
@@ -119,7 +120,7 @@ Notas:
 - Cancelar detiene el trabajo entre etapas. La llamada al harness que esté en curso termina o agota su tiempo límite.
 - Al guardar Ajustes se reescribe `algrano.toml` sin sus comentarios y se crea una copia `algrano.toml.bak`.
 - Las variables de entorno y `.env` siguen teniendo prioridad sobre `algrano.toml`, también desde la interfaz.
-- El reproductor de YouTube necesita conexión a internet.
+- Sin conexión, la interfaz funciona completa salvo el reproductor de YouTube, que la necesita.
 
 ## Desarrollo
 

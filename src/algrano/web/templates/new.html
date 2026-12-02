@@ -1,35 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Nuevo trabajo{% endblock %}
+{% block wrap_class %}wrap-input{% endblock %}
 {% block content %}
 <h1>Nuevo trabajo</h1>
-{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
-<form class="card" method="post" action="/trabajos">
-  <div class="field">
-    <label for="url">URL de YouTube</label>
-    <div class="row">
-      <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required
-             placeholder="https://www.youtube.com/watch?v=… o https://www.youtube.com/@canal"
-             autocomplete="off" style="flex:1"
-             hx-get="/nuevo/detectar" hx-trigger="input changed delay:300ms, keyup changed delay:300ms"
-             hx-target="#detect" hx-swap="innerHTML">
-      <span id="detect" hx-get="/nuevo/detectar" hx-trigger="load" hx-include="#url"></span>
-    </div>
-  </div>
-  <div class="field">
-    <label for="lang">Idioma de los subtítulos</label>
-    <input type="text" id="lang" name="lang" value="{{ values.get('lang', '') }}" placeholder="por defecto: es, luego en">
-  </div>
-  <div class="field" id="limit-field" {% if not values.get('limit') %}hidden{% endif %}>
-    <label for="limit">Límite de vídeos recientes (solo canales)</label>
-    <input type="number" id="limit" name="limit" min="1" value="{{ values.get('limit', '') }}" placeholder="todos">
-  </div>
-  <div class="field">
-    <label><input type="checkbox" name="refresh_summary" value="1" {% if values.get('refresh_summary') %}checked{% endif %}>
-      Regenerar el resumen con la transcripción guardada</label>
-  </div>
-  <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-    <p class="muted">Cargando opciones del harness…</p>
-  </div>
-  <button type="submit" class="primary">Iniciar</button>
-</form>
+{% if error %}<div class="callout callout-error flash error" role="alert">{{ error }}</div>{% endif %}
+{% include "partials/command_bar.html" %}
 {% endblock %}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from datetime import date
@@ -27,6 +28,15 @@ STATUS_LABELS = {
     "no_subtitles": "sin subtítulos",
     "failed": "fallido",
 }
+
+
+READ_WPM = 230
+
+
+def _short_duration(seconds: int | None) -> str | None:
+    if seconds is None or seconds <= 0:
+        return None
+    return f"{seconds}s" if seconds < 60 else f"{round(seconds / 60)}m"
 
 
 def _dict(value: object) -> dict:
@@ -203,6 +213,10 @@ def video_detail(
     ids = {s.id for s in transcript.segments}
     cited &= ids
     video_id = info.get("video_id") or transcript.video_id
+    words = len(summary.central_idea.split()) + sum(
+        len(p.text.split()) for p in (*summary.overview, *summary.key_points, *summary.examples)
+    )
+    duration = info["duration"] if isinstance(info.get("duration"), int) else None
     return {
         "channel_slug": directory.name,
         "channel_name": meta.get("name") or directory.name,
@@ -214,6 +228,8 @@ def video_detail(
         "duration": format_timestamp(int(info["duration"]) * 1000)
         if isinstance(info.get("duration"), int)
         else None,
+        "duration_label": _short_duration(duration),
+        "read_minutes": max(1, math.ceil(words / READ_WPM)),
         "tracks": [
             {"key": k, "lang": k.rsplit("-", 1)[0], "auto": k.endswith("-auto")} for k in keys
         ],

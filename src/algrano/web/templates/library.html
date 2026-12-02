@@ -1,19 +1,30 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}Biblioteca{% endblock %}
 {% block content %}
-<h1>Biblioteca</h1>
+<section class="lib-hero">
+  <div class="wrap-input lib-hero-inner">
+    <p class="eyebrow">SÍNTESIS MULTIMODAL</p>
+    <h1>Condensa un vídeo o un canal</h1>
+    {% include "partials/command_bar.html" %}
+  </div>
+</section>
 
-<form class="field" role="search" onsubmit="return true" action="/" method="get">
-  <input type="search" name="q" value="{{ q }}" placeholder="Buscar vídeos por título…"
-         aria-label="Buscar por título" autocomplete="off"
-         hx-get="/" hx-trigger="input changed delay:250ms, search"
-         hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
-</form>
+<div class="spread lib-section-head">
+  <h2>Canales</h2>
+  <form role="search" action="/" method="get" class="lib-filter">
+    <input type="search" name="q" value="{{ q }}" placeholder="Filtrar vídeos por título…"
+           aria-label="Buscar por título" autocomplete="off"
+           hx-get="/" hx-trigger="input changed delay:250ms, search"
+           hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
+  </form>
+</div>
 
 <div id="results">
 {% if q.strip() %}
-  <h2>Resultados</h2>
+  <h3>Resultados</h3>
   {% if results %}
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Vídeo</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead>
     <tbody>
@@ -21,46 +32,50 @@
       <tr>
         <td>{% if r.has_page %}<a href="/c/{{ r.channel_slug }}/{{ r.slug }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
         <td><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
-        <td>{{ r.date_label }}</td>
-        <td><span class="badge {{ r.status }}">{{ statuses[r.status] }}</span></td>
+        <td class="date">{{ r.date_label }}</td>
+        <td><span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span></td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="muted">Sin resultados para «{{ q }}».</p>
   {% endif %}
 {% endif %}
 </div>
 
-<h2>Canales</h2>
 {% if channels %}
-<div class="grid">
+<div class="lib-list">
   {% for c in channels %}
-  <a class="card lib-card" href="/c/{{ c.slug }}">
-    <strong>{{ c.name }}</strong>
-    <div class="muted">{{ c.total }} vídeo{{ "" if c.total == 1 else "s" }}</div>
-    <div class="row lib-counts">
-      {% for s, label in statuses.items() %}{% if c.counts[s] %}
-      <span class="badge {{ s }}">{{ c.counts[s] }} {{ label }}</span>
-      {% endif %}{% endfor %}
+  <a class="lib-row" href="/c/{{ c.slug }}">
+    <div class="lib-row-main">
+      <strong>{{ c.name }}</strong>
+      <span class="num lib-counts">
+        {{ c.counts.summarized }} RESUMIDOS{% if c.counts.pending %} · {{ c.counts.pending }} PENDIENTES{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} FALLIDOS{% endif %}
+      </span>
     </div>
-    {% if c.updated_at %}<div class="hint">Actualizado: {{ c.updated_at[:10] }}</div>{% endif %}
+    <div class="progress lib-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ c.total }}" aria-valuenow="{{ c.counts.summarized }}"><span style="width: {{ (100 * c.counts.summarized / c.total) | round | int if c.total else 0 }}%"></span></div>
+    <span class="date">{% if c.updated_at %}{{ c.updated_at[:10] }}{% endif %}</span>
   </a>
   {% endfor %}
 </div>
 {% else %}
-<p class="muted">Todavía no hay canales. <a href="/nuevo">Procesa un vídeo o un canal</a>.</p>
+<p class="muted">Todavía no hay canales. Pega arriba una URL de vídeo o canal.</p>
 {% endif %}
 
 {% if recent %}
 <h2>Últimos resúmenes</h2>
-{% for r in recent %}
-<div class="card">
-  <a href="/c/{{ r.channel_slug }}/{{ r.slug }}"><strong>{{ r.title }}</strong></a>
-  <span class="muted"> · {{ r.channel_name }} · {{ r.date_label }}</span>
-  {% if r.central_idea %}<p class="muted lib-idea">{{ r.central_idea }}</p>{% endif %}
+<div class="lib-list">
+  {% for r in recent %}
+  <a class="lib-row lib-recent" href="/c/{{ r.channel_slug }}/{{ r.slug }}">
+    <div class="lib-row-main">
+      <strong>{{ r.title }}</strong>
+      <span class="num">{{ r.channel_name }} · {{ r.date_label }}</span>
+    </div>
+    {% if r.central_idea %}<p class="lib-idea">{{ r.central_idea }}</p>{% endif %}
+  </a>
+  {% endfor %}
 </div>
-{% endfor %}
 {% endif %}
 {% endblock %}

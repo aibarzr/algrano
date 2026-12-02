@@ -86,6 +86,7 @@ def _form_page(request: Request, values: dict[str, str], error: str | None, stat
         "new.html",
         status_code=status,
         active="new",
+        form=values,
         values=values,
         error=error,
         selector_qs=_selector_qs(values),
@@ -153,6 +154,15 @@ def jobs_table(request: Request) -> HTMLResponse:
     return _render(request, "partials/jobs_table.html", jobs=jobs)
 
 
+@router.get("/trabajos/activos", response_class=HTMLResponse)
+def active_jobs(request: Request) -> HTMLResponse:
+    n = sum(1 for job in request.app.state.jobs.list() if job.is_active)
+    if not n:
+        return HTMLResponse("")
+    label = f"{n} trabajo{'s' if n != 1 else ''} en curso"
+    return HTMLResponse(f'<span class="activity-dot" title="{label}"></span>{n}')
+
+
 def _get_or_404(request: Request, job_id: str) -> Job | None:
     return request.app.state.jobs.get(job_id)
 
@@ -192,7 +202,7 @@ async def job_stream(request: Request, job_id: str):
             lines, finished = snap
             for line in lines:
                 clean = line.replace("\r", "").replace("\n", " ")
-                yield _sse("log", f"<div>{escape(clean)}</div>")
+                yield _sse("log", f'<span class="log-line">{escape(clean)}</span>')
             sent += len(lines)
             if finished:
                 html = request.app.state.templates.get_template("partials/job_state.html").render(

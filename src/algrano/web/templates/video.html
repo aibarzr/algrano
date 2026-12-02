@@ -1,87 +1,102 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ v.title }}{% endblock %}
+{% block wrap_class %}wrap-read{% endblock %}
 {% macro point(p) -%}
   {{ p.text }}
-  {%- for l in p.links %} <a class="ts" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}
+  {%- for l in p.links %} <a class="chip-ts" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endfor %}
 {%- endmacro %}
 {% block content %}
-<p><a href="/">Biblioteca</a> / <a href="/c/{{ v.channel_slug }}">{{ v.channel_name }}</a></p>
+<div id="video-root" data-video-id="{{ v.video_id }}" data-title="{{ v.title }}" data-url="{{ v.url }}">
+<p class="eyebrow"><a href="/">BIBLIOTECA</a> / <a href="/c/{{ v.channel_slug }}">{{ v.channel_name }}</a></p>
 <h1>{{ v.title }}</h1>
-<p class="muted">
-  {{ v.date_label }}{% if v.duration %} · {{ v.duration }}{% endif %}
-  · <a href="{{ v.url }}" target="_blank" rel="noopener">Ver en YouTube</a>
-</p>
 
-<div class="player-wrap"><div id="player" data-video-id="{{ v.video_id }}"></div></div>
-
-{% if v.tracks|length > 1 %}
-<form method="get" class="row lib-track">
-  <label for="pista">Pista</label>
-  <select id="pista" name="pista" onchange="this.form.submit()" style="width:auto">
-    {% for t in v.tracks %}
-    <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.lang }} · {{ "automática" if t.auto else "manual" }}</option>
-    {% endfor %}
-  </select>
-</form>
-{% endif %}
-
-<p>
+<div class="row lib-metarow">
+  <span class="badge badge-source">VIDEO</span>
   <span class="badge">{{ v.lang }}</span>
-  {% if v.auto %}<span class="badge no_subtitles">automática</span>{% endif %}
-</p>
-{% if v.auto %}
-<div class="flash lib-warn">Resumen basado en subtítulos automáticos; pueden contener errores.</div>
-{% endif %}
-
-{% if v.legacy %}
-<div class="flash lib-warn">Este resumen es antiguo y no incluye el resumen desarrollado. Puedes regenerarlo con la transcripción guardada.
-  <a href="#regenerar">Regenerar</a></div>
-{% endif %}
-
-<div class="lib-tabs" role="tablist">
-  <button type="button" role="tab" id="tab-resumen" aria-selected="true" aria-controls="panel-resumen">Resumen</button>
-  <button type="button" role="tab" id="tab-transcripcion" aria-selected="false" aria-controls="panel-transcripcion">Transcripción</button>
+  {% if v.auto %}<span class="badge badge-no_subtitles">automática</span>{% endif %}
+  <span class="num">{{ v.date_label }}</span>
+  <span class="num">{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
 </div>
 
-<section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
-  <h2>Idea central</h2>
-  <p>{{ v.central_idea }}</p>
-
-  {% if v.overview %}
-  <h2>Resumen</h2>
-  {% for p in v.overview %}<p>{{ point(p) }}</p>{% endfor %}
+<div class="row lib-header-actions">
+  <a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">{{ icon("external-link", 16) }} Ver en YouTube</a>
+  <button type="button" class="btn" id="regen-open">{{ icon("rotate-cw", 16) }} Regenerar</button>
+  {% if v.tracks|length > 1 %}
+  <form method="get" class="row lib-track">
+    <label for="pista" class="sr-only">Pista</label>
+    <select id="pista" name="pista" onchange="this.form.submit()" aria-label="Pista">
+      {% for t in v.tracks %}
+      <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.lang }} · {{ "automática" if t.auto else "manual" }}</option>
+      {% endfor %}
+    </select>
+  </form>
   {% endif %}
+</div>
 
-  {% if v.key_points %}
-  <h2>Puntos clave</h2>
-  <ol>{% for p in v.key_points %}<li>{{ point(p) }}</li>{% endfor %}</ol>
-  {% endif %}
-
-  {% if v.examples %}
-  <h2>Ejemplos</h2>
-  <ul>{% for p in v.examples %}<li>{{ point(p) }}</li>{% endfor %}</ul>
-  {% endif %}
-
-  <h2 id="regenerar">Regenerar resumen</h2>
-  <form method="post" action="/trabajos" class="card">
+<dialog id="regen-dialog" aria-labelledby="regen-title">
+  <form method="post" action="/trabajos" id="regenerar">
+    <h3 id="regen-title">Regenerar resumen</h3>
+    <p class="muted">Se vuelve a resumir con la transcripción guardada.</p>
     <input type="hidden" name="url" value="{{ v.url }}">
     <input type="hidden" name="refresh_summary" value="1">
     <input type="hidden" name="lang" value="{{ v.lang }}">
     <div hx-get="/harness-selector" hx-trigger="load" hx-swap="outerHTML"></div>
-    <button class="primary" type="submit">Regenerar resumen</button>
+    <div class="row lib-dialog-actions">
+      <button type="button" class="btn" id="regen-cancel">Cancelar</button>
+      <button class="btn btn-primary" type="submit">Regenerar resumen</button>
+    </div>
   </form>
+</dialog>
+
+{% if v.auto %}
+<div class="callout callout-warn">Resumen basado en subtítulos automáticos; pueden contener errores.</div>
+{% endif %}
+{% if v.legacy %}
+<div class="callout callout-warn">Este resumen es antiguo y no incluye el resumen desarrollado. Puedes regenerarlo con la transcripción guardada.</div>
+{% endif %}
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" id="tab-resumen" aria-selected="true" aria-controls="panel-resumen">Síntesis</button>
+  <button type="button" role="tab" id="tab-transcripcion" aria-selected="false" aria-controls="panel-transcripcion">Transcripción</button>
+</div>
+
+<section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
+  <article class="card">
+    <div class="card-head">
+      <span class="badge badge-source">VIDEO</span>
+      <span>{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
+    </div>
+    <p class="lead">{{ v.central_idea }}</p>
+
+    {% if v.overview %}
+    <h2>Resumen</h2>
+    {% for p in v.overview %}<p class="prose">{{ point(p) }}</p>{% endfor %}
+    {% endif %}
+
+    {% if v.key_points %}
+    <h2>Puntos clave</h2>
+    <ul class="takeaways">{% for p in v.key_points %}<li>{{ point(p) }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if v.examples %}
+    <h2>Ejemplos</h2>
+    <ul class="takeaways">{% for p in v.examples %}<li>{{ point(p) }}</li>{% endfor %}</ul>
+    {% endif %}
+  </article>
 </section>
 
 <section id="panel-transcripcion" role="tabpanel" aria-labelledby="tab-transcripcion" hidden>
-  <p class="hint">Los segmentos citados en el resumen aparecen resaltados.</p>
+  <p class="field-hint">Los segmentos citados en el resumen aparecen resaltados.</p>
   <div class="transcript">
   {% for s in v.segments %}
     <div class="seg{% if s.cited %} cited{% endif %}" id="seg-{{ s.id }}">
-      <a class="ts" href="{{ v.url }}&amp;t={{ s.seconds }}s" data-seconds="{{ s.seconds }}" target="_blank" rel="noopener">{{ s.label }}</a>
+      <a class="chip-ts" href="{{ v.url }}&amp;t={{ s.seconds }}s" data-seconds="{{ s.seconds }}" target="_blank" rel="noopener">{{ s.label }}</a>
       <span>{{ s.text }}</span>
     </div>
   {% endfor %}
   </div>
 </section>
+</div>
 {% endblock %}
 {% block scripts %}<script src="/static/player.js"></script>{% endblock %}

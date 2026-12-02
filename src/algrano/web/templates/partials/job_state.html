@@ -1,24 +1,34 @@
-<p>{% include "partials/status_badge.html" %}</p>
-{% if job.status == "stopped_by_provider" %}
-<div class="flash error"><strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).
-  Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.
-  {% if job.result.error %}<br>{{ job.result.error }}{% endif %}</div>
-{% elif job.status == "failed" %}
-<div class="flash error">{{ job.result.error }}</div>
-{% elif job.status == "cancelled" %}
-<div class="flash">Trabajo cancelado.</div>
-{% endif %}
-{% if job.status in ("done", "stopped_by_provider") or job.result.get("counts") %}
-  {% if summary_href %}<p><a class="btn primary" href="{{ summary_href }}">Ver resumen</a></p>
-  {% elif job.result.get("summary_path") %}<p class="muted">Resumen: {{ job.result.summary_path }}</p>{% endif %}
-  {% if job.result.get("counts") %}
-  <p>Resumidos: <strong>{{ job.result.counts.summarized }}</strong> · Sin subtítulos: <strong>{{ job.result.counts.no_subtitles }}</strong>
-    · Fallidos: <strong>{{ job.result.counts.failed }}</strong> · Pendientes: <strong>{{ job.result.counts.pending }}</strong></p>
-  {% if channel_href %}<p><a class="btn" href="{{ channel_href }}">Ver canal</a></p>{% endif %}
+{% from "partials/icons.html" import icon %}
+<div class="job-status-row">
+  {% include "partials/status_badge.html" %}
+  {% if job.is_active %}
+  <form method="post" action="/trabajos/{{ job.id }}/cancelar">
+    <button type="submit" class="btn btn-sm">{{ icon("x", 16) }} Cancelar</button>
+  </form>
   {% endif %}
+</div>
+{% if job.status == "stopped_by_provider" %}
+<div class="callout callout-warn">{{ icon("alert-triangle", 16) }}
+  <strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).
+  Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.
+  {% if job.result.error %}<br><span class="mono">{{ job.result.error }}</span>{% endif %}</div>
+{% elif job.status == "failed" %}
+<div class="callout callout-error">{{ icon("alert-triangle", 16) }} {{ job.result.error }}</div>
+{% elif job.status == "cancelled" %}
+<div class="callout">Trabajo cancelado.</div>
 {% endif %}
-{% if job.is_active %}
-<form method="post" action="/trabajos/{{ job.id }}/cancelar">
-  <button type="submit" class="danger">Cancelar</button>
-</form>
+{% if summary_href or channel_href or job.result.get("counts") or job.result.get("summary_path") %}
+<div class="card job-result">
+  {% if job.result.get("counts") %}
+  <div class="job-counts mono">
+    <span><b>{{ job.result.counts.summarized }}</b> resumidos</span>
+    <span><b>{{ job.result.counts.no_subtitles }}</b> sin subtítulos</span>
+    <span><b>{{ job.result.counts.failed }}</b> fallidos</span>
+    <span><b>{{ job.result.counts.pending }}</b> pendientes</span>
+  </div>
+  {% endif %}
+  {% if summary_href %}<a class="btn btn-primary" href="{{ summary_href }}">Abrir síntesis</a>
+  {% elif channel_href %}<a class="btn btn-primary" href="{{ channel_href }}">Abrir canal</a>
+  {% elif job.result.get("summary_path") %}<p class="muted mono">{{ job.result.summary_path }}</p>{% endif %}
+</div>
 {% endif %}

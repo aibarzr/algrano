@@ -1,6 +1,6 @@
-{% if kind == "video" %}<span class="badge summarized">Vídeo</span>
-{% elif kind == "channel" %}<span class="badge summarized">Canal</span>
-{% elif has_url %}<span class="badge failed" title="{{ error or '' }}">URL no válida</span>
+{% if kind == "video" %}<span class="badge badge-source">Vídeo</span>
+{% elif kind == "channel" %}<span class="badge badge-channel">Canal</span>
+{% elif has_url %}<span class="badge badge-failed" title="{{ error or '' }}">URL no válida</span>
 {% endif %}
 <div class="field" id="limit-field" hx-swap-oob="true" {% if kind != "channel" %}hidden{% endif %}>
   <label for="limit">Límite de vídeos recientes (solo canales)</label>

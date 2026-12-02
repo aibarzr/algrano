@@ -108,6 +108,8 @@ Empezar con `--limit 10` en un canal real y medir el tiempo y cuántos vídeos t
 
 `uv run algrano ui` levanta una aplicación local en `src/algrano/web/`, construida con FastAPI, Jinja2 y htmx. Sin Node: htmx, su extensión SSE y el CSS viven en `static/`, así que no hay CDN y funciona sin conexión.
 
+El sistema visual sigue `DESIGN.md` y las reglas de marca de `BRAND.md`. Los tokens (colores, tipografía, espaciado y componentes) están en `static/app.css`; las fuentes autoalojadas (OFL, con `OFL.txt`) en `static/fonts/`; los iconos Lucide en el sprite `static/icons.svg`, usado por la macro `partials/icons.html`; y los logotipos e isotipos en `static/brand/`.
+
 Módulos:
 
 - `app.py`: `create_app(output, config_path)` monta las rutas, las plantillas, los estáticos y el middleware de seguridad. `serve()` arranca uvicorn en `127.0.0.1`.

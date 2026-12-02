@@ -119,7 +119,7 @@ def test_get_shows_effective_values_and_origins(client, config_path, monkeypatch
     assert "variable ALGRANO_CODEX_MODEL" in html
     assert str(config_path) in html
     assert "por defecto" in html
-    assert "binario" in html
+    assert "BIN: " in html
     assert 'action="/ajustes"' in html
 
 
@@ -131,7 +131,7 @@ def test_get_with_invalid_config_shows_error_and_raw_form(client, config_path):
     response = client.get("/ajustes")
 
     assert response.status_code == 200
-    assert 'class="flash error"' in response.text
+    assert 'class="callout callout-error"' in response.text
     assert 'value="gpt-raw"' in response.text
 
 
@@ -173,6 +173,6 @@ def test_post_error_rerenders_with_400_and_keeps_input(client, config_path, over
     response = client.post("/ajustes", data=_form(**{"codex.model": "mi-modelo", **overrides}))
 
     assert response.status_code == 400
-    assert 'class="flash error"' in response.text
+    assert 'class="callout callout-error"' in response.text
     assert 'value="mi-modelo"' in response.text
     assert not config_path.exists()

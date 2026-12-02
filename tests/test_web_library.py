@@ -129,6 +129,13 @@ def test_home(client):
     assert "/c/demo/video-dos" in html
 
 
+def test_home_has_command_bar(client):
+    html = client.get("/").text
+    assert 'action="/trabajos"' in html and 'name="url"' in html
+    assert "Condensa un vídeo o un canal" in html
+    assert "RESUMIDOS" in html and 'class="progress' in html
+
+
 def test_search(client):
     html = client.get("/?q=VIDEO uno").text
     assert "/c/demo/video-uno" in html
@@ -153,6 +160,14 @@ def test_channel_filter(client):
     assert "Video Uno" in client.get("/c/demo?estado=bogus").text
 
 
+def test_channel_chips(client):
+    html = client.get("/c/demo?estado=failed").text
+    assert 'class="chip active" href="/c/demo?estado=failed"' in html
+    assert 'class="chip" href="/c/demo"' in html
+    assert "badge badge-failed" in html
+    assert '<details class="options">' in html
+
+
 def test_video_page(client):
     html = client.get("/c/demo/video-uno").text
     assert 'data-video-id="aaaaaaaaaaa"' in html
@@ -160,10 +175,29 @@ def test_video_page(client):
     assert "Párrafo uno" in html and "Punto uno" in html and "Ejemplo" in html
     assert 'data-seconds="65"' in html and "1:05" in html and "t=65s" in html
     assert "mundo &lt;b&gt;x&lt;/b&gt;" in html
+    assert "chip-ts" in html
     assert 'class="seg cited"' in html and 'class="seg"' in html
     assert 'name="refresh_summary" value="1"' in html and 'name="lang" value="es"' in html
     assert "antiguo" not in html and "automática" not in html
     assert 'hx-get="/harness-selector"' in html
+
+
+def test_read_minutes(client):
+    store = Store(client.app.state.output)
+    detail = library.video_detail(store, "demo", "video-uno")
+    assert detail["read_minutes"] == 1
+    assert detail["duration_label"] == "2m"
+    assert "1m lectura" in client.get("/c/demo/video-uno").text
+    # 230 palabras exactas = 1 min; 231 = 2 min
+    tdir = store.track_dir(
+        store.channel_dir("UC1", "Demo"), "video-uno", Track("es", "manual", "u")
+    )
+    for words, expected in ((229, 1), (231, 2)):
+        write_json(
+            summary_json_path(tdir),
+            Summary(central_idea=" ".join(["w"] * words), key_points=[], examples=[]).to_dict(),
+        )
+        assert library.video_detail(store, "demo", "video-uno")["read_minutes"] == expected
 
 
 def test_legacy_and_auto(client):

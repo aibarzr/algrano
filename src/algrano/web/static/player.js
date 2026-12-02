@@ -1,38 +1,107 @@
-// Reproductor de YouTube (API IFrame) y pestañas de la página de vídeo.
+// Mini-reproductor de YouTube (API IFrame) y pestañas/diálogo de la página de vídeo.
 (function () {
-  var holder = document.getElementById("player");
+  var root = document.getElementById("video-root");
+  var mini = null;
   var player = null;
-  var ready = false;
+  var pending = null;
+  var apiRequested = false;
+  var lastChip = null;
 
-  function seek(seconds) {
-    player.seekTo(seconds, true);
-    player.playVideo();
-    holder.scrollIntoView({ behavior: "smooth", block: "center" });
+  function markActive(link) {
+    if (lastChip) lastChip.classList.remove("active");
+    lastChip = link;
+    link.classList.add("active");
   }
 
-  document.addEventListener("click", function (event) {
-    var link = event.target.closest && event.target.closest("a.ts[data-seconds]");
-    if (!link || !ready || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
-    event.preventDefault();
-    seek(parseInt(link.dataset.seconds, 10) || 0);
-  });
+  function createPlayer() {
+    player = new YT.Player("mini-frame", {
+      videoId: root.dataset.videoId,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: { rel: 0, playsinline: 1, autoplay: 1, start: pending || 0 },
+      events: {
+        onReady: function (e) {
+          e.target.seekTo(pending || 0, true);
+          e.target.playVideo();
+        },
+      },
+    });
+  }
 
-  if (holder) {
-    window.onYouTubeIframeAPIReady = function () {
-      player = new YT.Player("player", {
-        videoId: holder.dataset.videoId,
-        host: "https://www.youtube-nocookie.com",
-        playerVars: { rel: 0, playsinline: 1 },
-        events: { onReady: function () { ready = true; } },
-      });
-    };
+  function loadApi() {
+    if (window.YT && window.YT.Player) return createPlayer();
+    window.onYouTubeIframeAPIReady = createPlayer;
+    if (apiRequested) return;
+    apiRequested = true;
     var script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;
     document.head.appendChild(script);
   }
 
-  var tabs = document.querySelectorAll(".lib-tabs [role=tab]");
+  function closeMini() {
+    if (player && player.destroy) player.destroy();
+    player = null;
+    if (mini) mini.remove();
+    mini = null;
+    if (lastChip) lastChip.classList.remove("active");
+    lastChip = null;
+  }
+
+  function openMini() {
+    mini = document.createElement("div");
+    mini.className = "mini-player";
+    mini.setAttribute("role", "dialog");
+    mini.setAttribute("aria-label", "Reproductor");
+    var head = document.createElement("div");
+    head.className = "mini-head";
+    var title = document.createElement("span");
+    title.className = "title";
+    title.textContent = root.dataset.title || "";
+    var ext = document.createElement("a");
+    ext.className = "btn btn-icon btn-sm";
+    ext.href = root.dataset.url;
+    ext.target = "_blank";
+    ext.rel = "noopener";
+    ext.setAttribute("aria-label", "Abrir en YouTube");
+    ext.innerHTML = '<svg class="icon" width="16" height="16"><use href="/static/icons.svg#i-external-link"/></svg>';
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn-icon btn-sm";
+    close.setAttribute("aria-label", "Cerrar reproductor");
+    close.innerHTML = '<svg class="icon" width="16" height="16"><use href="/static/icons.svg#i-x"/></svg>';
+    close.addEventListener("click", closeMini);
+    head.append(title, ext, close);
+    var frame = document.createElement("div");
+    frame.id = "mini-frame";
+    frame.className = "mini-frame";
+    mini.append(head, frame);
+    document.body.appendChild(mini);
+    loadApi();
+  }
+
+  if (root) {
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest && event.target.closest("a.chip-ts[data-seconds]");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+      event.preventDefault();
+      var seconds = parseInt(link.dataset.seconds, 10) || 0;
+      markActive(link);
+      if (!mini) {
+        pending = seconds;
+        openMini();
+      } else if (player && player.seekTo) {
+        player.seekTo(seconds, true);
+        player.playVideo();
+      } else {
+        pending = seconds;
+      }
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && mini && !document.querySelector("dialog[open]")) closeMini();
+    });
+  }
+
+  var tabs = document.querySelectorAll(".tabs [role=tab]");
   tabs.forEach(function (tab) {
     tab.addEventListener("click", function () {
       tabs.forEach(function (other) {
@@ -42,4 +111,15 @@
       });
     });
   });
+
+  var dialog = document.getElementById("regen-dialog");
+  var openBtn = document.getElementById("regen-open");
+  var cancel = document.getElementById("regen-cancel");
+  if (dialog && openBtn) {
+    openBtn.addEventListener("click", function () {
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute("open", "");
+    });
+    if (cancel) cancel.addEventListener("click", function () { dialog.close(); });
+  }
 })();
