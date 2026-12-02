@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import os
+import tomllib
+
+import pytest
+from fastapi.testclient import TestClient
+
+from algrano.models import ConfigError
+from algrano.web.app import create_app
+from algrano.web.config_io import dump_toml, read_config, save_config
+
+FIELDS = [
+    "harness",
+    "timeout",
+    *[
+        f"{h}.{k}"
+        for h in ("codex", "claude", "antigravity")
+        for k in ("model", "reasoning_effort", "timeout", "bin")
+    ],
+]
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(tmp_path, monkeypatch):
+    """Aísla los tests del algrano.toml, .env y variables ALGRANO_* reales."""
+    monkeypatch.chdir(tmp_path)
+    for var in list(os.environ):
+        if var.startswith("ALGRANO_"):
+            monkeypatch.delenv(var)
+
+
+@pytest.fixture
+def config_path(tmp_path):
+    return tmp_path / "algrano.toml"
+
+
+@pytest.fixture
+def client(tmp_path):
+    app = create_app(tmp_path / "output", tmp_path / "algrano.toml")
+    # Host localhost: el middleware solo acepta peticiones POST desde localhost.
+    return TestClient(app, base_url="http://localhost")
+
+
+def _form(**overrides) -> dict[str, str]:
+    data = dict.fromkeys(FIELDS, "")
+    data.update(overrides)
+    return data
+
+
+def test_dump_roundtrip_with_escapes():
+    data = {
+        "harness": 'cla"ude\\x',
+        "timeout": 600.5,
+        "codex": {
+            "model": 'a "b" \\ c\n\tline\x01',
+            "reasoning_effort": "high",
+            "timeout": 30,
+        },
+        "claude": {"bin": "/opt/my bin/claude"},
+    }
+    text = dump_toml(data)
+    assert text.splitlines()[0].startswith("# Generado por la interfaz web")
+    assert tomllib.loads(text) == data
+
+
+def test_dump_omits_none_and_empty_values():
+    text = dump_toml({"harness": "codex", "timeout": None, "codex": {"model": "", "bin": None}})
+    assert tomllib.loads(text) == {"harness": "codex"}
+    assert "[codex]" not in text
+
+
+def test_save_rejects_invalid_effort_and_keeps_original(config_path):
+    original = 'harness = "codex"\n\n[claude]\nmodel = "sonnet"\n'
+    config_path.write_text(original, encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="no admite"):
+        save_config(config_path, {"claude": {"reasoning_effort": "ultra"}})
+
+    assert config_path.read_text(encoding="utf-8") == original
+    assert not config_path.with_name("algrano.toml.bak").exists()
+    assert sorted(p.name for p in config_path.parent.iterdir()) == ["algrano.toml"]
+
+
+def test_save_creates_backup_of_previous_file(config_path):
+    config_path.write_text('harness = "codex"\n', encoding="utf-8")
+
+    save_config(config_path, {"harness": "claude"})
+
+    backup = config_path.with_name("algrano.toml.bak")
+    assert backup.read_text(encoding="utf-8") == 'harness = "codex"\n'
+    assert read_config(config_path) == {"harness": "claude"}
+    assert sorted(p.name for p in config_path.parent.iterdir()) == [
+        "algrano.toml",
+        "algrano.toml.bak",
+    ]
+
+
+def test_save_new_file_has_no_backup(config_path):
+    save_config(config_path, {"timeout": 120})
+
+    assert read_config(config_path) == {"timeout": 120}
+    assert not config_path.with_name("algrano.toml.bak").exists()
+
+
+def test_get_shows_effective_values_and_origins(client, config_path, monkeypatch):
+    config_path.write_text(
+        'harness = "claude"\n\n[codex]\nmodel = "gpt-file"\n\n'
+        '[claude]\nreasoning_effort = "high"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ALGRANO_CODEX_MODEL", "env-model")
+
+    response = client.get("/ajustes")
+
+    assert response.status_code == 200
+    html = response.text
+    assert "env-model" in html
+    assert "variable ALGRANO_CODEX_MODEL" in html
+    assert str(config_path) in html
+    assert "por defecto" in html
+    assert "binario" in html
+    assert 'action="/ajustes"' in html
+
+
+def test_get_with_invalid_config_shows_error_and_raw_form(client, config_path):
+    config_path.write_text(
+        '[codex]\nmodel = "gpt-raw"\nreasoning_effort = "ultra"\n', encoding="utf-8"
+    )
+
+    response = client.get("/ajustes")
+
+    assert response.status_code == 200
+    assert 'class="flash error"' in response.text
+    assert 'value="gpt-raw"' in response.text
+
+
+def test_post_success_saves_and_redirects(client, config_path):
+    response = client.post(
+        "/ajustes",
+        data=_form(
+            harness="claude",
+            timeout="900",
+            **{"codex.model": "m1", "codex.reasoning_effort": "high", "claude.timeout": "1,5"},
+        ),
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/ajustes?ok=1"
+    assert read_config(config_path) == {
+        "harness": "claude",
+        "timeout": 900,
+        "codex": {"model": "m1", "reasoning_effort": "high"},
+        "claude": {"timeout": 1.5},
+    }
+
+    followed = client.get("/ajustes?ok=1")
+    assert "Configuración guardada" in followed.text
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"codex.reasoning_effort": "ultra"},
+        {"timeout": "-5"},
+        {"timeout": "abc"},
+        {"claude.timeout": "0"},
+        {"antigravity.timeout": "nan"},
+    ],
+)
+def test_post_error_rerenders_with_400_and_keeps_input(client, config_path, overrides):
+    response = client.post("/ajustes", data=_form(**{"codex.model": "mi-modelo", **overrides}))
+
+    assert response.status_code == 400
+    assert 'class="flash error"' in response.text
+    assert 'value="mi-modelo"' in response.text
+    assert not config_path.exists()

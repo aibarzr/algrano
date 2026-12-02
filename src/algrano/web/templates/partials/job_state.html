@@ -1,0 +1,24 @@
+<p>{% include "partials/status_badge.html" %}</p>
+{% if job.status == "stopped_by_provider" %}
+<div class="flash error"><strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).
+  Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.
+  {% if job.result.error %}<br>{{ job.result.error }}{% endif %}</div>
+{% elif job.status == "failed" %}
+<div class="flash error">{{ job.result.error }}</div>
+{% elif job.status == "cancelled" %}
+<div class="flash">Trabajo cancelado.</div>
+{% endif %}
+{% if job.status in ("done", "stopped_by_provider") or job.result.get("counts") %}
+  {% if summary_href %}<p><a class="btn primary" href="{{ summary_href }}">Ver resumen</a></p>
+  {% elif job.result.get("summary_path") %}<p class="muted">Resumen: {{ job.result.summary_path }}</p>{% endif %}
+  {% if job.result.get("counts") %}
+  <p>Resumidos: <strong>{{ job.result.counts.summarized }}</strong> · Sin subtítulos: <strong>{{ job.result.counts.no_subtitles }}</strong>
+    · Fallidos: <strong>{{ job.result.counts.failed }}</strong> · Pendientes: <strong>{{ job.result.counts.pending }}</strong></p>
+  {% if channel_href %}<p><a class="btn" href="{{ channel_href }}">Ver canal</a></p>{% endif %}
+  {% endif %}
+{% endif %}
+{% if job.is_active %}
+<form method="post" action="/trabajos/{{ job.id }}/cancelar">
+  <button type="submit" class="danger">Cancelar</button>
+</form>
+{% endif %}

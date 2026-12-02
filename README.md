@@ -96,6 +96,31 @@ Recorre vídeos, Shorts y directos archivados en serie y genera `output/<canal>/
 
 Las fechas del listado del canal son aproximadas hasta que se procesa cada vídeo, y los Shorts no traen fecha, por lo que con `--limit` se ordenan después de los vídeos con fecha.
 
+### Interfaz web
+
+```sh
+uv run algrano ui
+uv run algrano ui --output DIR --config RUTA --port 8765 --no-browser
+```
+
+Arranca una aplicación web local en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. Pantallas:
+
+- **Biblioteca**: canales con el número de vídeos por estado, buscador por título y últimos resúmenes.
+- **Canal**: vídeos del catálogo, filtrables por estado, y acciones para procesar los nuevos (con límite) o reintentar los pendientes y fallidos.
+- **Vídeo**: reproductor de YouTube incrustado con el resumen debajo. Al pulsar una marca de tiempo, el reproductor salta a ese momento. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen.
+- **Nuevo trabajo**: pega una URL de vídeo o de canal; la interfaz indica cuál es y ofrece idioma, refresh, límite (solo para canales) y harness, modelo y razonamiento.
+- **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal.
+- **Ajustes**: editor de `algrano.toml`. Junto a cada campo aparecen el valor efectivo y su origen (TOML, `.env` o entorno).
+
+Notas:
+
+- Solo escucha en `127.0.0.1` y rechaza las peticiones que llegan desde otros sitios web.
+- Los trabajos se ejecutan uno a uno, en orden de llegada. El historial vive en memoria y se pierde al reiniciar, pero los resultados quedan en `output/`.
+- Cancelar detiene el trabajo entre etapas. La llamada al harness que esté en curso termina o agota su tiempo límite.
+- Al guardar Ajustes se reescribe `algrano.toml` sin sus comentarios y se crea una copia `algrano.toml.bak`.
+- Las variables de entorno y `.env` siguen teniendo prioridad sobre `algrano.toml`, también desde la interfaz.
+- El reproductor de YouTube necesita conexión a internet.
+
 ## Desarrollo
 
 ```sh

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AlGrano{% endblock %} · AlGrano</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/sse.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">AlGrano</a>
+    <nav>
+      <a href="/" {% if active == "library" %}aria-current="page"{% endif %}>Biblioteca</a>
+      <a href="/nuevo" {% if active == "new" %}aria-current="page"{% endif %}>Nuevo</a>
+      <a href="/trabajos" {% if active == "jobs" %}aria-current="page"{% endif %}>Trabajos</a>
+      <a href="/ajustes" {% if active == "settings" %}aria-current="page"{% endif %}>Ajustes</a>
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

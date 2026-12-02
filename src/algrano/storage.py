@@ -90,7 +90,7 @@ class Store:
     def __init__(self, root: Path) -> None:
         self.root = root
 
-    def _channels(self) -> list[tuple[Path, dict]]:
+    def channels(self) -> list[tuple[Path, dict]]:
         """(carpeta, canal.json) de cada canal registrado en root."""
         if not self.root.is_dir():
             return []
@@ -105,7 +105,7 @@ class Store:
         """Busca en root/*/.algrano/canal.json un canal con ese channel_id y reutiliza su carpeta
         (aunque el nombre haya cambiado). Si no existe, asigna slugify(name, 'canal') evitando
         colisiones con carpetas existentes en root, crea canal.json y devuelve la carpeta."""
-        channels = self._channels()
+        channels = self.channels()
         for directory, meta in channels:
             if meta.get("channel_id") == channel_id:
                 if meta.get("name") != channel_name:
@@ -158,7 +158,7 @@ class Store:
 
     def find_video(self, video_id: str) -> tuple[Path, str] | None:
         """Busca video_id en todos los canal.json; devuelve (channel_dir, video_slug) o None."""
-        for directory, meta in self._channels():
+        for directory, meta in self.channels():
             slug = (meta.get("videos") or {}).get(video_id)
             if slug:
                 return directory, slug

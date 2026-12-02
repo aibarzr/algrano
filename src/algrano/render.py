@@ -42,11 +42,20 @@ def _link_starts(segments: list[Segment]) -> list[Segment]:
     return starts
 
 
-def _render_point(transcript: Transcript, point: Point) -> str:
-    links = [
-        f"[{format_timestamp(segment.start_ms)}]({timestamp_url(transcript.url, segment.start_ms)})"
+def point_links(transcript: Transcript, point: Point) -> list[tuple[str, int, str]]:
+    """Enlaces de un punto: (etiqueta m:ss, segundos, URL con marca de tiempo)."""
+    return [
+        (
+            format_timestamp(segment.start_ms),
+            max(segment.start_ms, 0) // 1000,
+            timestamp_url(transcript.url, segment.start_ms),
+        )
         for segment in _link_starts(_cited_segments(transcript, point))
     ]
+
+
+def _render_point(transcript: Transcript, point: Point) -> str:
+    links = [f"[{label}]({url})" for label, _, url in point_links(transcript, point)]
     if not links:
         return point.text
     return f"{point.text} ({', '.join(links)})"

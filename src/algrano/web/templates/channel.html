@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ channel.name }}{% endblock %}
+{% block content %}
+<p><a href="/">← Biblioteca</a></p>
+<h1>{{ channel.name }}</h1>
+<p class="muted">
+  {{ channel.total }} vídeo{{ "" if channel.total == 1 else "s" }}
+  {% if channel.url %}· <a href="{{ channel.url }}" rel="noopener" target="_blank">Canal en YouTube</a>{% endif %}
+  {% if channel.updated_at %}· actualizado {{ channel.updated_at[:10] }}{% endif %}
+</p>
+
+{% if channel.url %}
+<div class="card">
+  <div class="row lib-actions">
+    <form method="post" action="/trabajos" class="lib-form">
+      <input type="hidden" name="url" value="{{ channel.url }}">
+      <div class="row">
+        <label for="limit">Límite</label>
+        <input type="number" id="limit" name="limit" min="1" placeholder="todos" style="width:7rem">
+        <button class="primary" type="submit">Procesar nuevos</button>
+      </div>
+      <div hx-get="/harness-selector" hx-trigger="load" hx-swap="outerHTML"></div>
+    </form>
+    <form method="post" action="/trabajos" class="lib-form">
+      <input type="hidden" name="url" value="{{ channel.url }}">
+      <button type="submit">Reintentar pendientes y fallidos</button>
+      <div hx-get="/harness-selector" hx-trigger="load" hx-swap="outerHTML"></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<nav class="row lib-filters" aria-label="Filtrar por estado">
+  <a class="btn{% if not estado %} primary{% endif %}" href="/c/{{ channel.slug }}">Todos ({{ channel.total }})</a>
+  {% for s, label in statuses.items() %}{% if channel.counts[s] %}
+  <a class="btn{% if estado == s %} primary{% endif %}" href="/c/{{ channel.slug }}?estado={{ s }}">{{ label|capitalize }} ({{ channel.counts[s] }})</a>
+  {% endif %}{% endfor %}
+</nav>
+
+{% if videos %}
+<table class="lib-table">
+  <thead><tr><th>Fecha</th><th>Vídeo</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for v in videos %}
+    <tr>
+      <td class="muted" style="white-space:nowrap">{{ v.date_label }}</td>
+      <td>
+        {% if v.has_page %}<a href="/c/{{ channel.slug }}/{{ v.slug }}">{{ v.title }}</a>
+        {% else %}{{ v.title }}{% endif %}
+        {% if v.central_idea %}<div class="muted lib-idea">{{ v.central_idea }}</div>{% endif %}
+        {% if v.reason %}<div class="hint">{{ v.reason }}</div>{% endif %}
+      </td>
+      <td><span class="badge {{ v.status }}">{{ statuses[v.status] }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No hay vídeos con este filtro.</p>
+{% endif %}
+{% endblock %}

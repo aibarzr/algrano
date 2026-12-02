@@ -1,0 +1,211 @@
+"""Trabajos de resumen: formulario, cola, detalle con log en vivo (SSE) y selector de harness."""
+
+from __future__ import annotations
+
+import asyncio
+from html import escape
+from typing import Any
+from urllib.parse import parse_qs
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+
+from algrano.cli import resolve_settings
+from algrano.harnesses import HARNESSES
+from algrano.models import AlgranoError
+from algrano.urls import classify_url
+from algrano.web.jobs import Job, channel_link, summary_link
+
+router = APIRouter()
+
+
+def _render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> HTMLResponse:
+    return request.app.state.templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+
+async def _form(request: Request) -> dict[str, str]:
+    """Cuerpo application/x-www-form-urlencoded (sin depender de python-multipart)."""
+    data = parse_qs((await request.body()).decode("utf-8", "replace"), keep_blank_values=True)
+    return {k: v[-1] for k, v in data.items()}
+
+
+def _job_ctx(request: Request, job: Job) -> dict[str, Any]:
+    output = request.app.state.output
+    return {
+        "job": job,
+        "summary_href": summary_link(output, job.result.get("summary_path")),
+        "channel_href": channel_link(output, job.result.get("index_path")),
+        "harness_label": HARNESSES[job.harness].label if job.harness in HARNESSES else job.harness,
+    }
+
+
+def _selector_ctx(request: Request, values: dict[str, str]) -> dict[str, Any]:
+    config_path = request.app.state.config_path
+    error = None
+    try:
+        default = resolve_settings(config_path).harness
+    except AlgranoError as e:
+        default, error = next(iter(HARNESSES)), str(e)
+    name = values.get("harness") or default
+    if name not in HARNESSES:
+        name = default
+    harness = HARNESSES[name]
+    try:
+        active = resolve_settings(config_path, harness=name).active()
+    except AlgranoError as e:
+        active, error = None, error or str(e)
+    effort = values.get("reasoning_effort") or ""
+    return {
+        "harnesses": HARNESSES,
+        "selected": name,
+        "harness": harness,
+        "model": values.get("model", ""),
+        "model_placeholder": (active.model if active and active.model else None)
+        or f"por defecto de {harness.label}",
+        "effort": effort if effort in harness.efforts else "",
+        "efforts": harness.efforts,
+        "effort_default": (active.reasoning_effort if active else None),
+        "timeout": values.get("timeout", ""),
+        "timeout_placeholder": f"{active.timeout:g}" if active else "600",
+        "config_error": error,
+    }
+
+
+@router.get("/harness-selector", response_class=HTMLResponse)
+def harness_selector(request: Request) -> HTMLResponse:
+    values = dict(request.query_params)
+    return _render(request, "partials/harness_selector.html", **_selector_ctx(request, values))
+
+
+# ------------------------------------------------------------------ formulario
+
+
+def _form_page(request: Request, values: dict[str, str], error: str | None, status: int = 200):
+    return _render(
+        request,
+        "new.html",
+        status_code=status,
+        active="new",
+        values=values,
+        error=error,
+        selector_qs=_selector_qs(values),
+    )
+
+
+def _selector_qs(values: dict[str, str]) -> str:
+    from urllib.parse import urlencode
+
+    keys = ("harness", "model", "reasoning_effort", "timeout")
+    return urlencode({k: values[k] for k in keys if values.get(k)})
+
+
+@router.get("/nuevo", response_class=HTMLResponse)
+def new_job(request: Request) -> HTMLResponse:
+    values = {k: v for k, v in request.query_params.items()}
+    return _form_page(request, values, None)
+
+
+@router.get("/nuevo/detectar", response_class=HTMLResponse)
+def detect(request: Request, url: str = "") -> HTMLResponse:
+    kind, error = None, None
+    if url.strip():
+        try:
+            kind = classify_url(url.strip())
+        except AlgranoError as e:
+            error = str(e)
+    return _render(
+        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip())
+    )
+
+
+@router.post("/trabajos")
+async def create_job(request: Request):
+    values = await _form(request)
+    params = {
+        "url": values.get("url", ""),
+        "lang": values.get("lang"),
+        "refresh_summary": values.get("refresh_summary", "") not in ("", "0", "false"),
+        "limit": values.get("limit"),
+        "harness": values.get("harness"),
+        "model": values.get("model"),
+        "reasoning_effort": values.get("reasoning_effort"),
+        "timeout": values.get("timeout"),
+    }
+    try:
+        job = request.app.state.jobs.submit(params)
+    except AlgranoError as e:
+        return _form_page(request, values, str(e), 400)
+    return RedirectResponse(f"/trabajos/{job.id}", status_code=303)
+
+
+# ------------------------------------------------------------------ lista y detalle
+
+
+@router.get("/trabajos", response_class=HTMLResponse)
+def list_jobs(request: Request) -> HTMLResponse:
+    jobs = request.app.state.jobs.list()
+    return _render(request, "jobs.html", active="jobs", jobs=jobs)
+
+
+@router.get("/trabajos/tabla", response_class=HTMLResponse)
+def jobs_table(request: Request) -> HTMLResponse:
+    jobs = request.app.state.jobs.list()
+    return _render(request, "partials/jobs_table.html", jobs=jobs)
+
+
+def _get_or_404(request: Request, job_id: str) -> Job | None:
+    return request.app.state.jobs.get(job_id)
+
+
+@router.get("/trabajos/{job_id}", response_class=HTMLResponse)
+def job_detail(request: Request, job_id: str) -> HTMLResponse:
+    job = _get_or_404(request, job_id)
+    if job is None:
+        return _render(request, "job.html", status_code=404, active="jobs", job=None)
+    return _render(request, "job.html", active="jobs", **_job_ctx(request, job))
+
+
+@router.post("/trabajos/{job_id}/cancelar")
+def cancel_job(request: Request, job_id: str):
+    request.app.state.jobs.cancel(job_id)
+    return RedirectResponse(f"/trabajos/{job_id}", status_code=303)
+
+
+def _sse(event: str, data: str) -> str:
+    body = "\n".join(f"data: {line}" for line in data.split("\n"))
+    return f"event: {event}\n{body}\n\n"
+
+
+@router.get("/trabajos/{job_id}/stream")
+async def job_stream(request: Request, job_id: str):
+    manager = request.app.state.jobs
+    job = manager.get(job_id)
+    if job is None:
+        return HTMLResponse("Trabajo no encontrado.", status_code=404)
+
+    async def events():
+        sent = 0
+        while True:
+            snap = manager.snapshot(job_id, sent)
+            if snap is None:
+                return
+            lines, finished = snap
+            for line in lines:
+                clean = line.replace("\r", "").replace("\n", " ")
+                yield _sse("log", f"<div>{escape(clean)}</div>")
+            sent += len(lines)
+            if finished:
+                html = request.app.state.templates.get_template("partials/job_state.html").render(
+                    request=request, **_job_ctx(request, job)
+                )
+                yield _sse("done", html.replace("\r", ""))
+                return
+            if await request.is_disconnected():
+                return
+            await asyncio.sleep(0.2)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
