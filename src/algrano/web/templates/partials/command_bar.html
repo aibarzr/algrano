@@ -3,7 +3,7 @@
 {% from "partials/icons.html" import icon %}
 {% set values = form if form is defined and form else (values if values is defined and values else {}) %}
 <form class="command-form" method="post" action="/trabajos"
-      hx-post="/trabajos" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
+      hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
       hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }">
   <div class="command-bar">
     {{ icon("search", 20, "muted") }}

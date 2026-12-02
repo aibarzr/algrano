@@ -423,17 +423,26 @@ def test_post_labels_cross_origin_rejected(labeled):
     assert resp.status_code == 403
 
 
+def test_labels_form_uses_datalist_and_tag_input(labeled):
+    html = labeled.get("/c/demo/video-uno").text
+    assert 'name="category"' in html and 'list="lbl-cats"' in html and '<datalist id="lbl-cats">' in html
+    assert 'name="new_category" value=""' in html and "<select id=\"lbl-category\"" not in html
+    assert "data-tag-input" in html and 'name="tags"' in html and "/static/labels.js" in html
+
+
 def test_relabel_buttons_on_pages(labeled):
     video = labeled.get("/c/demo/video-legacy").text
     assert 'action="/trabajos/reclasificar"' in video
     assert 'name="video" value="video-legacy"' in video
     assert 'name="force" value="1"' in video  # manual: pide confirmación y fuerza
+    assert "data-confirm=" in video and 'id="confirm-dialog"' in video and "onclick" not in video.split("relabel-form")[1][:600]
     auto = labeled.get("/c/demo/video-uno").text
     assert 'name="force"' not in auto
     channel = labeled.get("/c/demo").text
     assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
     home = labeled.get("/").text
     assert 'action="/trabajos/reclasificar"' in home and "Reclasificar todo" in home
+    assert 'data-confirm-title="Reclasificar todo"' in home and "confirm('" not in home
 
 
 def _big_channel(tmp_path, n=120):
