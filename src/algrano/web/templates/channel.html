@@ -2,6 +2,7 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/label_chips.html" import row_labels %}
 {% from "partials/relabel.html" import relabel_buttons %}
+{% from "partials/sort_th.html" import sort_th %}
 {% block title %}{{ channel.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / CANAL</p>
@@ -48,16 +49,16 @@
 {% endif %}
 
 <nav class="chips" aria-label="Filtrar por estado">
-  <a class="chip{% if not estado %} active{% endif %}" href="/c/{{ channel.slug }}"{% if not estado %} aria-current="true"{% endif %}>Todos ({{ channel.total }})</a>
+  <a class="chip{% if not estado %} active{% endif %}" href="/c/{{ channel.slug }}{% if sort.orden %}?orden={{ sort.orden|urlencode }}{% endif %}"{% if not estado %} aria-current="true"{% endif %}>Todos ({{ channel.total }})</a>
   {% for s, label in statuses.items() %}{% if channel.counts[s] %}
-  <a class="chip{% if estado == s %} active{% endif %}" href="/c/{{ channel.slug }}?estado={{ s }}"{% if estado == s %} aria-current="true"{% endif %}>{{ label|capitalize }} ({{ channel.counts[s] }})</a>
+  <a class="chip{% if estado == s %} active{% endif %}" href="/c/{{ channel.slug }}?estado={{ s }}{% if sort.orden %}&amp;orden={{ sort.orden|urlencode }}{% endif %}"{% if estado == s %} aria-current="true"{% endif %}>{{ label|capitalize }} ({{ channel.counts[s] }})</a>
   {% endif %}{% endfor %}
 </nav>
 
 {% if videos %}
 <div class="table-wrap">
 <table class="lib-table">
-  <thead><tr><th>Vídeo</th><th>Fecha</th><th>Estado</th></tr></thead>
+  <thead><tr>{{ sort_th("Vídeo", "titulo", sort) }}{{ sort_th("Fecha", "fecha", sort) }}<th scope="col">Estado</th></tr></thead>
   <tbody>
   {% for v in videos %}
     <tr>
@@ -75,6 +76,7 @@
   </tbody>
 </table>
 </div>
+{% include "partials/pager.html" %}
 {% else %}
 <p class="muted">No hay vídeos con este filtro.</p>
 {% endif %}

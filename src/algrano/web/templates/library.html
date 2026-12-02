@@ -10,35 +10,25 @@
   </div>
 </section>
 
-<div class="spread lib-section-head">
-  <h2>Canales</h2>
-  <form role="search" action="/" method="get" class="lib-filter">
-    {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
-    {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
-    <input type="search" name="q" value="{{ q }}" placeholder="Filtrar por título, etiqueta…"
-           aria-label="Buscar por título" autocomplete="off"
-           hx-get="/" hx-include="closest form" hx-trigger="input changed delay:250ms, search"
-           hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
-  </form>
+{% if recent %}
+<h2 class="lib-section-title">Últimos resúmenes</h2>
+<div class="lib-list">
+  {% for r in recent %}
+  <a class="lib-row lib-recent" href="/c/{{ r.channel_slug }}/{{ r.slug }}">
+    {% if r.video_id %}<img class="lib-thumb" src="https://i.ytimg.com/vi/{{ r.video_id }}/mqdefault.jpg" width="120" height="68" loading="lazy" alt="">{% endif %}
+    <div class="lib-recent-body">
+      <div class="lib-row-main">
+        <strong>{{ r.title }}</strong>
+        <span class="num">{{ r.channel_name }} · {{ r.date_label }}</span>
+      </div>
+      {% if r.central_idea %}<p class="lib-idea">{{ r.central_idea }}</p>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
 </div>
-
-{% include "partials/label_panel.html" %}
-{% if channels %}
-{% from "partials/relabel.html" import relabel_buttons %}
-<div class="lib-relabel"><span class="eyebrow">CLASIFICACIÓN CON IA</span>{{ relabel_buttons() }}</div>
 {% endif %}
 
-<div id="results">
-{% if q.strip() or filtered %}
-  <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
-  {% if results %}
-  {% include "partials/results_table.html" %}
-  {% else %}
-  <p class="muted">Sin resultados{% if q.strip() %} para «{{ q }}»{% endif %}.</p>
-  {% endif %}
-{% endif %}
-</div>
-
+<h2 class="lib-section-title">Canales</h2>
 {% if channels %}
 <div class="lib-list">
   {% for c in channels %}
@@ -49,7 +39,7 @@
         {{ c.counts.summarized }} {{ 'RESUMIDO' if c.counts.summarized == 1 else 'RESUMIDOS' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'PENDIENTE' if c.counts.pending == 1 else 'PENDIENTES' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} SIN SUBTÍTULOS{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'FALLIDO' if c.counts.failed == 1 else 'FALLIDOS' }}{% endif %}
       </span>
     </div>
-    <div class="progress lib-progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ c.total }}" aria-valuenow="{{ c.counts.summarized }}"><span style="width: {{ (100 * c.counts.summarized / c.total) | round | int if c.total else 0 }}%"></span></div>
+    <span class="num lib-ratio" title="{{ c.counts.summarized }} de {{ c.total }} resumidos"><span class="sr-only">{{ c.counts.summarized }} de {{ c.total }} resumidos</span><span aria-hidden="true">{{ c.counts.summarized }} / {{ c.total }}</span></span>
     <span class="date">{% if c.updated_at %}{{ c.updated_at[:10] }}{% endif %}</span>
   </a>
   {% endfor %}
@@ -58,18 +48,30 @@
 <p class="muted">Todavía no hay canales. Pega arriba una URL de vídeo o canal.</p>
 {% endif %}
 
-{% if recent %}
-<h2>Últimos resúmenes</h2>
-<div class="lib-list">
-  {% for r in recent %}
-  <a class="lib-row lib-recent" href="/c/{{ r.channel_slug }}/{{ r.slug }}">
-    <div class="lib-row-main">
-      <strong>{{ r.title }}</strong>
-      <span class="num">{{ r.channel_name }} · {{ r.date_label }}</span>
-    </div>
-    {% if r.central_idea %}<p class="lib-idea">{{ r.central_idea }}</p>{% endif %}
-  </a>
-  {% endfor %}
-</div>
-{% endif %}
+<section id="explorar" class="lib-explore" aria-label="Buscar y filtrar vídeos">
+  <form role="search" action="/#explorar" method="get" class="lib-search">
+    {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
+    {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+    {% if orden %}<input type="hidden" name="orden" value="{{ orden }}">{% endif %}
+    <label for="lib-q" class="sr-only">Buscar vídeos por título, categoría o etiqueta</label>
+    <input type="search" id="lib-q" name="q" value="{{ q }}" placeholder="Buscar vídeos por título, categoría o etiqueta…"
+           autocomplete="off"
+           hx-get="/" hx-include="closest form" hx-trigger="input changed delay:250ms, search"
+           hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="false">
+  </form>
+
+  {% set show_relabel = channels|length > 0 %}
+  {% include "partials/label_panel.html" %}
+
+  <div id="results">
+  {% if q.strip() or filtered %}
+    <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
+    {% if results %}
+    {% include "partials/results_table.html" %}
+    {% else %}
+    <p class="muted">Sin resultados{% if q.strip() %} para «{{ q }}»{% endif %}.</p>
+    {% endif %}
+  {% endif %}
+  </div>
+</section>
 {% endblock %}
