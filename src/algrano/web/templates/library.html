@@ -61,7 +61,6 @@
     <span id="search-status" class="sr-only" role="status">{% if q.strip() or filtered %}{% set n = pager.total if pager is defined and pager else results|length %}{{ n }} resultado{{ "" if n == 1 else "s" }}{% endif %}</span>
   </form>
 
-  {% set show_relabel = channels|length > 0 %}
   {% include "partials/label_panel.html" %}
 
   <div id="results">

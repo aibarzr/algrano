@@ -95,4 +95,11 @@
     <button class="btn btn-primary" type="submit">Guardar</button>
   </div>
 </form>
+
+{% from "partials/relabel.html" import relabel_buttons %}
+<section class="card settings-relabel" aria-labelledby="relabel-title">
+  <h2 id="relabel-title">Clasificación con IA</h2>
+  <p class="muted">Asigna categoría y etiquetas a los vídeos de toda la biblioteca. Las ediciones manuales se conservan. Para un solo canal, usa la página del canal.</p>
+  {{ relabel_buttons() }}
+</section>
 {% endblock %}

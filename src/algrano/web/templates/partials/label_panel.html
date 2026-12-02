@@ -1,8 +1,7 @@
 {% from "partials/icons.html" import icon %}
 {#- Panel de categorías y etiquetas: filtros de la biblioteca. Contexto: categories, tags, categoria, tag, q. -#}
-{% from "partials/relabel.html" import relabel_buttons %}
 {% set active_count = (1 if categoria else 0) + (1 if tag else 0) %}
-{% if categories or tags or show_relabel %}
+{% if categories or tags %}
 <details class="card label-panel"{% if active_count %} open{% endif %}>
   <summary class="label-panel-head">
     <span class="label-panel-title">{{ icon("tag", 16) }} Filtrar por categoría o etiqueta{% if active_count %} <span class="badge">{{ active_count }} {{ "activo" if active_count == 1 else "activos" }}</span>{% endif %}</span>
@@ -24,9 +23,6 @@
     <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="/?tag={{ t.tag|urlencode }}{% if categoria %}&amp;categoria={{ categoria }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#explorar"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
     {% endfor %}
   </nav>
-  {% endif %}
-  {% if show_relabel %}
-  <div class="label-panel-foot"><span class="eyebrow">CLASIFICACIÓN CON IA</span>{{ relabel_buttons() }}</div>
   {% endif %}
 </details>
 {% endif %}
