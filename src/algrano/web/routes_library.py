@@ -68,6 +68,25 @@ def _sort_ctx(request: Request, orden: str, anchor: str = "") -> dict:
     }
 
 
+def _paged(request: Request, rows: list[dict], pagina: str, anchor: str = "") -> tuple[list[dict], dict]:
+    """Página de `rows` y datos del paginador (enlaces conservan el resto de parámetros)."""
+    total = len(rows)
+    shown, page, pages = library.paginate(rows, _page_number(pagina))
+    first = (page - 1) * library.PAGE_SIZE + 1 if total else 0
+    pager = {
+        "page": page,
+        "pages": pages,
+        "first": first,
+        "last": first + len(shown) - 1 if total else 0,
+        "total": total,
+        "prev_url": _url_with(request, anchor, pagina=str(page - 1) if page > 2 else "")
+        if page > 1
+        else None,
+        "next_url": _url_with(request, anchor, pagina=str(page + 1)) if page < pages else None,
+    }
+    return shown, pager
+
+
 def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
     return {
         "categories": library.list_categories(store),
@@ -80,7 +99,12 @@ def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
 
 @router.get("/")
 def library_home(
-    request: Request, q: str = "", categoria: str = "", tag: str = "", orden: str = ""
+    request: Request,
+    q: str = "",
+    categoria: str = "",
+    tag: str = "",
+    orden: str = "",
+    pagina: str = "1",
 ):
     store = _store(request)
     orden = _orden(orden)
@@ -90,9 +114,10 @@ def library_home(
         if q.strip():
             results = [r for r in results if library.matches(r, q)]
     else:
-        results = library.search(store, q) if q.strip() else []
-    results = library.sort_rows(results, orden)
+        results = library.search(store, q, limit=10**6) if q.strip() else []
+    results, pager = _paged(request, library.sort_rows(results, orden), pagina, "#explorar")
     ctx = {
+        "pager": pager,
         "orden": orden,
         "sort": _sort_ctx(request, orden, "#explorar"),
         "channels": library.list_channels(store),
@@ -122,10 +147,16 @@ def tag_page(request: Request, tag: str):
 def _filter_page(request: Request, categoria: str, tag: str, heading: str):
     store = _store(request)
     orden = _orden(request.query_params.get("orden", ""))
+    results, pager = _paged(
+        request,
+        library.sort_rows(library.videos_by(store, categoria, tag), orden),
+        request.query_params.get("pagina", "1"),
+    )
     ctx = {
         "heading": heading,
         "sort": _sort_ctx(request, orden),
-        "results": library.sort_rows(library.videos_by(store, categoria, tag), orden),
+        "pager": pager,
+        "results": results,
         **_filters_ctx(store, categoria, tag),
     }
     return _render(request, "filter.html", ctx)
@@ -146,17 +177,7 @@ def channel_page(
         estado = ""
     orden = _orden(orden)
     videos = library.sort_rows(videos, orden, summarized_first=True)
-    total_filtered = len(videos)
-    videos, page, pages = library.paginate(videos, _page_number(pagina))
-    pager = {
-        "page": page,
-        "pages": pages,
-        "first": (page - 1) * library.PAGE_SIZE + 1 if total_filtered else 0,
-        "last": (page - 1) * library.PAGE_SIZE + len(videos),
-        "total": total_filtered,
-        "prev_url": _url_with(request, pagina=str(page - 1) if page > 2 else "") if page > 1 else None,
-        "next_url": _url_with(request, pagina=str(page + 1)) if page < pages else None,
-    }
+    videos, pager = _paged(request, videos, pagina)
     profile = library.channel_profile(store, canal)
     return _render(
         request,

@@ -209,6 +209,137 @@ def test_sse_stream(tmp_path):
     assert "Completado" in body
 
 
+def test_update_progress_parsing():
+    from algrano.web.jobs import update_progress
+
+    p = {"done": 0, "total": 0, "failed": 0}
+    assert not update_progress(p, "Enumerando vídeos del canal…")
+    assert not update_progress(p, "Bloque 2/5…")
+    assert update_progress(p, "[1/3] Primero")
+    assert p == {"done": 0, "total": 3, "failed": 0}
+    assert update_progress(p, "[2/3] Segundo (resumen existente, se reutiliza)")
+    assert update_progress(p, "Error: boom")
+    assert update_progress(p, "[3/3] Tercero")
+    assert p == {"done": 2, "total": 3, "failed": 1}
+    assert not update_progress(p, "[9/3] absurdo")
+    assert not update_progress(p, "[0/3] absurdo")
+
+
+def test_channel_progress_tracked_and_streamed(tmp_path):
+    def fake_channel(url, **kw):
+        log = kw["log"]
+        log("[1/4] A")
+        log("[2/4] B")
+        log("Error: fallo")
+        log("[3/4] C")
+        return ChannelRunResult(summarized=2, failed=1, pending=1, stopped_by_provider=True)
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    job = wait(app.state.jobs, job.id)
+    assert job.progress == {"done": 3, "total": 4, "failed": 1}
+    client = client_for(app)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "3/4" in page and "1 fallido" in page and 'class="progress"' in page
+
+    gate = threading.Event()
+
+    def slow_channel(url, **kw):
+        kw["log"]("[2/5] X")
+        gate.wait(5)
+        return ChannelRunResult(summarized=5)
+
+    app = make_app(tmp_path, process_channel=slow_channel)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    client = client_for(app)
+    threading.Timer(0.5, gate.set).start()
+    with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
+        body = "".join(response.iter_text())
+    assert "event: progress" in body
+    assert "1/5" in body
+    assert body.index("event: progress") < body.index("event: done")
+    assert "5/5" in body.split("event: done")[1]
+
+
+def test_relative_time():
+    from datetime import datetime, timedelta, timezone
+
+    from algrano.web.timefmt import relative_time
+
+    now = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
+    assert relative_time(now - timedelta(seconds=10), now) == "ahora"
+    assert relative_time(now - timedelta(minutes=3), now) == "hace 3 min"
+    assert relative_time(now - timedelta(hours=2, minutes=5), now) == "hace 2 h"
+    assert relative_time(now - timedelta(days=2), now) == "08/05 12:00"
+    assert relative_time(None) == "—"
+
+
+def test_jobs_list_shows_titles_and_relative_time(tmp_path):
+    _seed_library(tmp_path)
+
+    def fake_video(url, **kw):
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(
+        tmp_path, process_video=fake_video, process_channel=lambda url, **kw: ChannelRunResult()
+    )
+    v = app.state.jobs.submit({"url": VIDEO})
+    c = app.state.jobs.submit({"url": CHANNEL})
+    wait(app.state.jobs, v.id)
+    wait(app.state.jobs, c.id)
+    page = client_for(app).get("/trabajos").text
+    assert ">Me at the zoo</td>" in page
+    assert ">Mi Canal</td>" in page
+    assert f'title="{VIDEO}"' in page
+    assert "ahora</time>" in page
+    unknown = app.state.jobs.submit({"url": "https://www.youtube.com/@otro"})
+    wait(app.state.jobs, unknown.id)
+    assert ">https://www.youtube.com/@otro</td>" in client_for(app).get("/trabajos/tabla").text
+
+
+def test_htmx_submit_error_returns_fragment(tmp_path):
+    client = client_for(make_app(tmp_path))
+    r = client.post(
+        "/trabajos",
+        content="url=hola",
+        headers={"HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert r.status_code == 400
+    assert 'role="alert"' in r.text
+    assert "<html" not in r.text and "command-form" not in r.text
+
+
+def test_htmx_submit_success_redirects(tmp_path):
+    app = make_app(tmp_path, process_video=lambda url, **kw: VideoResult("x" * 11, "summarized"))
+    client = client_for(app)
+    r = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}",
+        headers={"HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 200
+    assert r.headers["HX-Redirect"].startswith("/trabajos/")
+    assert "Location" not in r.headers
+
+
+def test_plain_submit_error_still_renders_page(tmp_path):
+    client = client_for(make_app(tmp_path))
+    r = client.post(
+        "/trabajos", content="url=hola", headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
+    assert r.status_code == 400
+    assert "<html" in r.text
+    assert 'id="command-error"' in r.text and 'role="alert"' in r.text
+
+
+def test_command_bar_wired_for_htmx(tmp_path):
+    for path in ("/", "/nuevo"):
+        text = client_for(make_app(tmp_path)).get(path).text
+        assert 'hx-post="/trabajos"' in text
+        assert 'id="command-error"' in text
+
+
 def test_job_not_found(tmp_path):
     client = client_for(make_app(tmp_path))
     assert client.get("/trabajos/nada").status_code == 404
@@ -362,3 +493,45 @@ def test_refresh_labels_checkbox_passed(tmp_path):
     assert wait(app.state.jobs, job_id).status == "done"
     assert seen["refresh_labels"] is True
     assert 'name="refresh_labels"' in client.get("/nuevo").text
+
+
+def _seed_library(tmp_path):
+    from algrano.storage import Store, catalog_path, write_json
+
+    store = Store(tmp_path / "output")
+    cdir = store.channel_dir("UC" + "a" * 22, "Mi Canal")
+    slug = store.video_slug(cdir, "jNQXAC9IVRw", "Me at the zoo")
+    store.visible_summary_path(cdir, slug).write_text("# x", encoding="utf-8")
+    write_json(store.video_dir(cdir, slug) / "video.json", {"title": "Me at the zoo"})
+    write_json(
+        catalog_path(cdir),
+        {
+            "channel_url": CHANNEL,
+            "videos": {
+                "aaaaaaaaaaa": {"title": "p1", "status": "pending"},
+                "bbbbbbbbbbb": {"title": "p2", "status": "pending"},
+            },
+        },
+    )
+    return cdir.name, slug
+
+
+def test_detect_known_video_and_channel(tmp_path):
+    cslug, vslug = _seed_library(tmp_path)
+    client = client_for(make_app(tmp_path))
+    text = client.get("/nuevo/detectar", params={"url": VIDEO}).text
+    assert "Ya resumido" in text
+    assert f'href="/c/{cslug}/{vslug}"' in text
+    assert "Regenerar el resumen" in text
+    text = client.get("/nuevo/detectar", params={"url": CHANNEL}).text
+    assert "En biblioteca · 2 pendientes" in text
+    assert f'href="/c/{cslug}"' in text
+
+
+def test_detect_unknown_not_marked(tmp_path):
+    _seed_library(tmp_path)
+    client = client_for(make_app(tmp_path))
+    other = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+    assert "Ya resumido" not in client.get("/nuevo/detectar", params={"url": other}).text
+    text = client.get("/nuevo/detectar", params={"url": "https://www.youtube.com/@otro"}).text
+    assert "En biblioteca" not in text

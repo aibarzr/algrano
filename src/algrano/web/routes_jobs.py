@@ -13,8 +13,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from algrano.cli import resolve_settings
 from algrano.harnesses import HARNESSES
 from algrano.models import AlgranoError
+from algrano.storage import Store
 from algrano.urls import classify_url
 from algrano.web.jobs import Job, channel_link, summary_link
+from algrano.web.lookup import channel_name, find_channel_info, find_video_info, video_title
 
 router = APIRouter()
 
@@ -108,14 +110,23 @@ def new_job(request: Request) -> HTMLResponse:
 
 @router.get("/nuevo/detectar", response_class=HTMLResponse)
 def detect(request: Request, url: str = "", limit: str = "") -> HTMLResponse:
-    kind, error = None, None
+    kind, error, known = None, None, None
     if url.strip():
         try:
             kind = classify_url(url.strip())
         except AlgranoError as e:
             error = str(e)
+        else:
+            store = Store(request.app.state.output)
+            known = (find_video_info if kind == "video" else find_channel_info)(store, url.strip())
     return _render(
-        request, "partials/detect.html", kind=kind, error=error, has_url=bool(url.strip()), limit=limit.strip()
+        request,
+        "partials/detect.html",
+        kind=kind,
+        error=error,
+        known=known,
+        has_url=bool(url.strip()),
+        limit=limit.strip(),
     )
 
 
@@ -136,7 +147,11 @@ async def create_job(request: Request):
     try:
         job = request.app.state.jobs.submit(params)
     except AlgranoError as e:
+        if request.headers.get("hx-request"):
+            return _render(request, "partials/command_error.html", status_code=400, error=str(e))
         return _form_page(request, values, str(e), 400)
+    if request.headers.get("hx-request"):
+        return HTMLResponse("", headers={"HX-Redirect": f"/trabajos/{job.id}"})
     return RedirectResponse(f"/trabajos/{job.id}", status_code=303)
 
 
@@ -161,16 +176,34 @@ async def create_relabel_job(request: Request):
 # ------------------------------------------------------------------ lista y detalle
 
 
+def _titles(request: Request, jobs: list[Job]) -> dict[str, str]:
+    """Título legible por trabajo (vídeo o canal de la biblioteca); se cachea al conocerlo."""
+    store = Store(request.app.state.output)
+    titles: dict[str, str] = {}
+    for job in jobs:
+        if job.kind not in ("video", "channel"):
+            continue
+        title = job.result.get("title")
+        if not title:
+            url = str(job.params.get("url") or "")
+            title = (video_title if job.kind == "video" else channel_name)(store, url)
+            if title and not job.is_active:
+                job.result["title"] = title
+        if title:
+            titles[job.id] = title
+    return titles
+
+
 @router.get("/trabajos", response_class=HTMLResponse)
 def list_jobs(request: Request) -> HTMLResponse:
     jobs = request.app.state.jobs.list()
-    return _render(request, "jobs.html", active="jobs", jobs=jobs)
+    return _render(request, "jobs.html", active="jobs", jobs=jobs, titles=_titles(request, jobs))
 
 
 @router.get("/trabajos/tabla", response_class=HTMLResponse)
 def jobs_table(request: Request) -> HTMLResponse:
     jobs = request.app.state.jobs.list()
-    return _render(request, "partials/jobs_table.html", jobs=jobs)
+    return _render(request, "partials/jobs_table.html", jobs=jobs, titles=_titles(request, jobs))
 
 
 @router.get("/trabajos/activos", response_class=HTMLResponse)
@@ -217,15 +250,20 @@ async def job_stream(request: Request, job_id: str):
 
     async def events():
         sent = 0
+        last_progress: dict[str, int] | None = None
+        progress_tpl = request.app.state.templates.get_template("partials/job_progress.html")
         while True:
             snap = manager.snapshot(job_id, sent)
             if snap is None:
                 return
-            lines, finished = snap
+            lines, finished, progress = snap
             for line in lines:
                 clean = line.replace("\r", "").replace("\n", " ")
                 yield _sse("log", f'<span class="log-line">{escape(clean)}</span>')
             sent += len(lines)
+            if job.kind == "channel" and progress != last_progress and progress["total"]:
+                last_progress = progress
+                yield _sse("progress", progress_tpl.render(job=job, progress=progress).strip())
             if finished:
                 html = request.app.state.templates.get_template("partials/job_state.html").render(
                     request=request, **_job_ctx(request, job)

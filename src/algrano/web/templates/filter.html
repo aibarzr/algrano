@@ -3,9 +3,10 @@
 {% block content %}
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / {{ "CATEGORÍA" if categoria else "ETIQUETA" }}</p>
 <h1>{{ heading }}</h1>
-<p class="num lib-meta">{{ results|length }} VÍDEO{{ "" if results|length == 1 else "S" }}</p>
+<p class="num lib-meta">{{ pager.total }} VÍDEO{{ "" if pager.total == 1 else "S" }}</p>
 {% if results %}
 {% include "partials/results_table.html" %}
+{% include "partials/pager.html" %}
 {% else %}
 <p class="muted">No hay vídeos con este filtro.</p>
 {% endif %}

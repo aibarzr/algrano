@@ -68,6 +68,7 @@
     <h3>Resultados{% if categoria_name %} · {{ categoria_name }}{% endif %}{% if tag %} · #{{ tag }}{% endif %}</h3>
     {% if results %}
     {% include "partials/results_table.html" %}
+    {% include "partials/pager.html" %}
     {% else %}
     <p class="muted">Sin resultados{% if q.strip() %} para «{{ q }}»{% endif %}.</p>
     {% endif %}

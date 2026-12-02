@@ -69,7 +69,7 @@ The type system pairs a tight geometric sans-serif for display and brand element
 | **Page Title (`H1`)** | Plus Jakarta Sans | `28px` (`1.75rem`) | `700` | `1.2` | `-0.02em` | Sentence case |
 | **Section Heading (`H2`)** | Inter | `18px` (`1.125rem`) | `600` | `1.35` | `-0.01em` | Sentence case |
 | **Card Title (`H3`)** | Inter | `15px` (`0.9375rem`) | `600` | `1.4` | `0em` | Sentence case |
-| **Synthesis Body** | Inter | `15px` (`0.9375rem`) | `400` | `1.65` | `0em` | Sentence case, max-width `68ch` |
+| **Synthesis Body** | Inter | `16px` (`1rem`) | `400` | `1.65` | `0em` | Sentence case, max-width `68ch`. Reading-view size: applies to running text in the video summary card (overview, takeaways); the rest of the UI stays at 15px |
 | **UI Label / Button** | Inter | `13px` (`0.8125rem`) | `500` | `1.0` | `0em` | Sentence case |
 | **Eyebrow / Tagline** | JetBrains Mono | `11px` (`0.6875rem`) | `500` | `1.4` | `0.10em` | Uppercase |
 | **Timestamp / Source Badge** | JetBrains Mono | `11px` (`0.6875rem`) | `500` | `1.0` | `0.04em` | Uppercase / Tabular figures |

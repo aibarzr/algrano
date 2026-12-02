@@ -521,3 +521,70 @@ def test_home_order_and_filters_panel(labeled):
 def test_recent_has_thumbnail(client):
     html = client.get("/").text
     assert "https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg" in html
+
+def test_video_header_toolbar_and_reason_in_form(labeled):
+    from algrano.labels import write_labels
+    from algrano.models import Labels
+
+    store = Store(labeled.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    write_labels(
+        store, cdir, "video-legacy", Labels("Cocina", ["a", "b", "c", "d", "e"], "auto", reason="Habla de pasta")
+    )
+    html = labeled.get("/c/demo/video-legacy").text
+    assert 'class="more-menu"' in html and 'id="regen-open"' in html
+    assert 'class="chip chip-more"' in html and "+2" in html
+    assert html.count("tag-extra") == 2
+    # el motivo vive dentro del formulario de edición, no como texto suelto
+    form = html[html.index('id="labels-form"') :]
+    assert "Motivo de la clasificación:</strong> Habla de pasta" in form
+    assert html.index("Habla de pasta") > html.index('id="labels-form"')
+
+
+def test_transcript_search_and_backlinks_markup(labeled):
+    html = labeled.get("/c/demo/video-uno").text
+    assert 'id="transcript-q"' in html and "Buscar en la transcripción" in html
+    assert 'id="transcript-count"' in html and "/static/transcript.js" in html
+    assert html.count('class="seg-back"') == html.count('class="seg cited"')
+    assert 'class="badge badge-source"' not in html
+
+
+def _big_labeled(tmp_path, n=120):
+    root = tmp_path / "output"
+    store = Store(root)
+    cdir = store.channel_dir("UC9", "Big")
+    videos = {
+        f"v{i:010d}": {
+            "title": f"Titulo {i:03d}",
+            "upload_date": f"2025{1 + i // 28:02d}{1 + i % 28:02d}",
+            "status": "pending",
+            "category": "Redes",
+            "tags": ["wifi"],
+        }
+        for i in range(n)
+    }
+    write_json(catalog_path(cdir), {"videos": videos})
+    return TestClient(create_app(root))
+
+
+def test_category_and_tag_pages_paginate(tmp_path, monkeypatch):
+    c = _big_labeled(tmp_path)
+    monkeypatch.setattr(
+        library, "list_categories", lambda store: [{"name": "Redes", "slug": "redes", "count": 120}]
+    )
+    for path in ("/categoria/redes", "/t/wifi"):
+        p1 = c.get(path).text
+        assert p1.count("<tr>") == 51 and "Página 1 de 3" in p1 and "120 VÍDEOS" in p1
+        p3 = c.get(f"{path}?pagina=3&orden=titulo").text
+        assert p3.count("<tr>") == 21 and "Página 3 de 3" in p3 and "101–120 de 120" in p3
+        assert "orden=titulo" in p3 and 'rel="next"' not in p3
+        assert f'href="{path}?orden=titulo"' in c.get(f"{path}?pagina=2&orden=titulo").text
+
+
+def test_home_results_paginate_and_keep_filters(tmp_path):
+    c = _big_labeled(tmp_path)
+    html = c.get("/?categoria=redes&q=titulo&orden=titulo&pagina=2").text
+    assert "Página 2 de 3" in html and html.count("<tr>") == 51
+    assert "categoria=redes" in html and "q=titulo" in html and "pagina=3" in html
+    assert "#explorar" in html.split('rel="next"')[0].rsplit("<a", 1)[1]
+    assert "Página 1 de 3" in c.get("/?q=titulo").text
