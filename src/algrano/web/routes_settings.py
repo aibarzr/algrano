@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -14,8 +15,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from algrano.cli import resolve_settings
 from algrano.config import DEFAULT_HARNESS, DEFAULT_TIMEOUT, Settings
 from algrano.harnesses import HARNESSES
+from algrano.labels import read_labels
 from algrano.models import ConfigError
-from algrano.web.config_io import read_config, save_config
+from algrano.relabel import chronological
+from algrano.storage import Store
+from algrano.web.config_io import backup_path, read_config, save_config
 
 router = APIRouter()
 
@@ -24,9 +28,29 @@ HARNESS_KEYS = ("model", "reasoning_effort", "timeout", "bin")
 FIELD_NAMES = ["harness", "timeout"] + [f"{h}.{k}" for h in HARNESSES for k in HARNESS_KEYS]
 POR_DEFECTO = "por defecto"
 
+# Mensaje de error -> nombre del campo del formulario al que corresponde.
+# Los mensajes los generan `_parse_timeout`, `_data_from_fields` y `load_settings`/`save_config`.
+_FIELD_ERRORS = [
+    (re.compile(r"^El tiempo límite global\b"), "timeout"),
+    (re.compile(r"^El tiempo límite de (\w+)\b"), r"\1.timeout"),
+    (re.compile(r"^harness desconocido\b"), "harness"),
+    (re.compile(r"^(\w+) no admite\b"), r"\1.reasoning_effort"),
+    (re.compile(r"^timeout debe ser .*\[(\w+)\]\)\.$"), r"\1.timeout"),
+    (re.compile(r"^timeout debe ser "), "timeout"),
+]
+
 
 def _text(value: Any) -> str:
     return "" if value is None else str(value)
+
+
+def _field_for_error(message: str) -> str | None:
+    """Campo del formulario al que corresponde un mensaje de validación, si se puede saber."""
+    for pattern, template in _FIELD_ERRORS:
+        match = pattern.match(message)
+        if match:
+            return match.expand(template)
+    return None
 
 
 def _fields_from_raw(raw: dict[str, Any]) -> dict[str, str]:
@@ -117,14 +141,53 @@ def _effective_view(settings: Settings | None) -> dict[str, Any] | None:
     return view
 
 
+def _overrides(view: dict[str, Any] | None) -> dict[str, dict[str, str]]:
+    """Campos cuyo valor efectivo lo fija una variable de entorno o el `.env`.
+
+    El origen de una variable es "variable ALGRANO_X" o "<.env> (ALGRANO_X)"; el de un valor
+    del TOML es la ruta del archivo, sin variable."""
+    overrides: dict[str, dict[str, str]] = {}
+    if view is None:
+        return overrides
+    flat: dict[str, dict[str, Any]] = {"harness": view["harness"], "timeout": view["timeout"]}
+    for name in HARNESSES:
+        for key in HARNESS_KEYS:
+            flat[f"{name}.{key}"] = view[name][key]
+    for field_name, item in flat.items():
+        origin = str(item["origin"])
+        match = re.search(r"ALGRANO_[A-Z0-9_]+", origin)
+        if match is None or "([" in origin:
+            continue
+        overrides[field_name] = {
+            "kind": "env" if origin.startswith("variable ") else "dotenv",
+            "var": match.group(0),
+            "value": _text(item["value"]),
+        }
+    return overrides
+
+
 def _fmt(value: float | int) -> str:
     return str(int(value)) if float(value).is_integer() else str(value)
+
+
+def _library_stats(request: Request) -> dict[str, int]:
+    """Síntesis afectadas por «Reclasificar todo» (las de edición manual se conservan)."""
+    store = Store(request.app.state.output)
+    total = manual = 0
+    for channel_dir, meta in store.channels():
+        for _video_id, slug in chronological(store, channel_dir, meta):
+            total += 1
+            labels = read_labels(store, channel_dir, slug)
+            if labels is not None and labels.source == "manual":
+                manual += 1
+    return {"total": total, "manual": manual, "affected": total - manual}
 
 
 def _render(
     request: Request,
     fields: dict[str, str] | None = None,
     errors: list[str] | None = None,
+    field_errors: dict[str, str] | None = None,
     ok: bool = False,
     status: int = 200,
 ) -> HTMLResponse:
@@ -147,6 +210,7 @@ def _render(
         fields = _fields_from_raw(raw)
 
     view = _effective_view(settings)
+    overrides = _overrides(view)
     bin_found = {}
     for name, harness in HARNESSES.items():
         if view is not None:
@@ -155,16 +219,45 @@ def _render(
             path = fields.get(f"{name}.bin") or harness.default_bin
         bin_found[name] = shutil.which(path) is not None
 
+    # Motor que usará el próximo trabajo: el activo, con los valores ya resueltos (incluido .env).
+    if settings is not None:
+        active_name = settings.harness
+    else:
+        active_name = fields.get("harness") or DEFAULT_HARNESS
+    next_job = None
+    if settings is not None:
+        active = settings.active()
+        next_job = {
+            "motor": HARNESSES[active.harness].label,
+            "modelo": active.model or POR_DEFECTO,
+        }
+    # Valores guardados que una variable de entorno sobrescribe (se avisa tras guardar).
+    overridden_saved = sorted({ov["var"] for name, ov in overrides.items() if fields.get(name)})
+
+    harness_cards = sorted(HARNESSES.items(), key=lambda item: item[0] != active_name)
+    error_harnesses = sorted(
+        {name.split(".", 1)[0] for name in (field_errors or {})} & set(HARNESSES)
+    )
+
     context = {
         "active": "settings",
         "path": str(config_path),
+        "backup": str(backup_path(config_path)),
         "fields": fields,
         "errors": errors,
+        "field_errors": field_errors or {},
+        "error_harnesses": error_harnesses,
         "ok": ok,
+        "next_job": next_job,
+        "overridden_saved": overridden_saved,
         "settings": settings,
         "view": view,
+        "overrides": overrides,
         "bin_found": bin_found,
         "harnesses": HARNESSES,
+        "harness_cards": harness_cards,
+        "active_name": active_name,
+        "relabel": {**_library_stats(request), "engine": HARNESSES[active_name].label},
         "default_harness": DEFAULT_HARNESS,
         "default_timeout": _fmt(DEFAULT_TIMEOUT),
     }
@@ -187,5 +280,9 @@ async def save_settings(request: Request) -> HTMLResponse | RedirectResponse:
     try:
         save_config(config_path, _data_from_fields(fields))
     except ConfigError as exc:
-        return _render(request, fields=fields, errors=[str(exc)], status=400)
+        message = str(exc)
+        field = _field_for_error(message)
+        if field is not None:
+            return _render(request, fields=fields, field_errors={field: message}, status=400)
+        return _render(request, fields=fields, errors=[message], status=400)
     return RedirectResponse("/ajustes?ok=1", status_code=303)
