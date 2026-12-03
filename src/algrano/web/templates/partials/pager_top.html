@@ -1,0 +1,8 @@
+{#- Paginador compacto sobre los resultados (solo con más de una página). -#}
+{% if pager.pages > 1 %}
+<nav class="pager pager-top" aria-label="Paginación (arriba)">
+  {% if pager.prev_url %}<a class="btn btn-sm" href="{{ pager.prev_url }}" aria-label="Página anterior">‹</a>{% else %}<span class="btn btn-sm" aria-disabled="true">‹</span>{% endif %}
+  <span class="num">Página {{ pager.page }} de {{ pager.pages }}</span>
+  {% if pager.next_url %}<a class="btn btn-sm" href="{{ pager.next_url }}" aria-label="Página siguiente">›</a>{% else %}<span class="btn btn-sm" aria-disabled="true">›</span>{% endif %}
+</nav>
+{% endif %}

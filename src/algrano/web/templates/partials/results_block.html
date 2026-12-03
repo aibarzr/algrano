@@ -1,0 +1,54 @@
+{% from "partials/icons.html" import icon %}
+{#- Resultados del explorador: cabecera (total, orden, filtros activos), avisos, tabla y paginador. -#}
+<div class="lib-results" id="results">
+  <div class="lib-results-head">
+    <h2 class="lib-results-count num">{{ pager.total }} resultado{{ "" if pager.total == 1 else "s" }}</h2>
+    <form class="lib-sort" action="/" method="get"
+          hx-get="/" hx-trigger="change" hx-target="#lib-body" hx-select="#lib-body" hx-swap="outerHTML" hx-push-url="true">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
+      {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+      <label for="lib-orden">Ordenar por</label>
+      <select id="lib-orden" name="orden">
+        {% if q %}<option value="relevancia"{% if effective_orden == "relevancia" %} selected{% endif %}>Relevancia</option>{% endif %}
+        <option value="fecha"{% if effective_orden == "fecha" %} selected{% endif %}>Más recientes</option>
+        <option value="-fecha"{% if effective_orden == "-fecha" %} selected{% endif %}>Más antiguos</option>
+        <option value="titulo"{% if effective_orden == "titulo" %} selected{% endif %}>Título</option>
+      </select>
+      <noscript><button class="btn btn-sm" type="submit">Ordenar</button></noscript>
+    </form>
+  </div>
+
+  {% if q or categoria or tag %}
+  <ul class="lib-active" aria-label="Filtros activos">
+    {% if q %}<li><span class="chip chip-removable">Búsqueda: «{{ q }}» <a class="chip-x" href="{{ urls.no_q }}" aria-label="Quitar filtro búsqueda «{{ q }}»">{{ icon("x", 12) }}</a></span></li>{% endif %}
+    {% if categoria %}<li><span class="chip chip-removable">Categoría: {{ categoria_name or categoria }} <a class="chip-x" href="{{ urls.no_categoria }}" aria-label="Quitar filtro categoría {{ categoria_name or categoria }}">{{ icon("x", 12) }}</a></span></li>{% endif %}
+    {% if tag %}<li><span class="chip chip-removable chip-tag">#{{ tag }} <a class="chip-x" href="{{ urls.no_tag }}" aria-label="Quitar filtro etiqueta #{{ tag }}">{{ icon("x", 12) }}</a></span></li>{% endif %}
+    {% if (1 if q else 0) + (1 if categoria else 0) + (1 if tag else 0) > 1 %}<li><a class="btn btn-sm" href="{{ urls.clear_all }}">Quitar todos</a></li>{% endif %}
+  </ul>
+  {% endif %}
+
+  {% if unknown_categoria %}
+  <p class="callout" role="status">La categoría «{{ categoria }}» no existe. <a href="{{ urls.no_categoria }}">Quitar este filtro</a></p>
+  {% endif %}
+  {% if unknown_tag %}
+  <p class="callout" role="status">La etiqueta «{{ tag }}» no existe. <a href="{{ urls.no_tag }}">Quitar este filtro</a></p>
+  {% endif %}
+
+  {% if results %}
+  {% include "partials/pager_top.html" %}
+  {% include "partials/results_table.html" %}
+  {% include "partials/pager.html" %}
+  {% elif not (unknown_categoria or unknown_tag) %}
+  <div class="lib-empty">
+    <p class="muted">Sin resultados{% if q %} para «{{ q }}»{% endif %}{% if filtered %} con estos filtros{% endif %}.</p>
+    {% if filtered %}
+    <p class="lib-empty-actions">
+      {% if categoria %}<a class="btn btn-sm" href="{{ urls.no_categoria }}">Quitar categoría {{ categoria_name or categoria }}</a>{% endif %}
+      {% if tag %}<a class="btn btn-sm" href="{{ urls.no_tag }}">Quitar etiqueta #{{ tag }}</a>{% endif %}
+      <a class="btn btn-sm" href="{{ urls.no_filters }}">Buscar en toda la biblioteca</a>
+    </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

@@ -387,7 +387,6 @@ input[type=number].lib-limit { width: 160px; }
   .lib-thumb { width: 96px; height: 54px; }
   .lib-counts { white-space: normal; }
   .lib-table td.lib-title > a { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .lib-table .chip-tag { display: none; }
 }
 .jobs-list th:first-child, .jobs-list td:first-child { padding-left: 0; }
 .callout code, .field-hint { overflow-wrap: anywhere; }
@@ -533,3 +532,33 @@ main:focus { outline: none; }
 /* ---- ajustes: clasificación con IA (fuera del formulario de configuración) ---- */
 .settings-relabel { margin-top: var(--space-8); }
 .settings-relabel > h2:first-child { margin: 0 0 var(--space-2); }
+
+/* ---- explorador de la biblioteca ---- */
+.lib-explore { margin-top: var(--space-2); }
+.lib-explore .lib-section-title:first-child { margin-top: var(--space-6); }
+.lib-results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0 var(--space-3); }
+.lib-results-count { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
+.lib-sort { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.lib-sort label { color: var(--text-muted); font-size: 13px; }
+.lib-sort select { width: auto; padding: 4px 12px; font-size: 13px; }
+.lib-active { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.chip-removable { display: inline-flex; align-items: center; gap: var(--space-1); cursor: default; background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.chip-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; color: inherit; }
+@media (hover: hover) and (pointer: fine) { .chip-x:hover { background: var(--border-strong); text-decoration: none; } }
+.label-panel-note { margin: var(--space-3) 0 0; font-size: 13px; }
+.tag-filter { max-width: 260px; margin-bottom: var(--space-2); }
+.lib-empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pager-top { justify-content: flex-start; margin: 0 0 var(--space-3); }
+.lib-rowmeta { display: none; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.lib-rowmeta a { color: inherit; }
+.lib-table .lib-col-date { white-space: nowrap; }
+@media (max-width: 640px) {
+  .lib-table thead { display: none; }
+  .lib-table, .lib-table tbody, .lib-table tr, .lib-table td { display: block; width: 100%; }
+  .lib-table td.lib-title { max-width: none; padding: var(--space-3) 0; }
+  .lib-table td.lib-col-channel, .lib-table td.lib-col-date, .lib-table td.lib-col-status { display: none; }
+  .lib-rowmeta { display: block; }
+  .lib-table .chip-cat { display: none; }
+  .lib-table .chips-inline { flex-wrap: nowrap; overflow: hidden; }
+  .lib-table .chips-inline .chip-tag { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+}

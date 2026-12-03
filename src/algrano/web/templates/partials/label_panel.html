@@ -1,28 +1,31 @@
 {% from "partials/icons.html" import icon %}
-{#- Panel de categorías y etiquetas: filtros de la biblioteca. Contexto: categories, tags, categoria, tag, q. -#}
+{#- Catálogo de categorías y etiquetas (siempre plegado). Contexto: categories, tags (con url), categoria, tag. -#}
 {% set active_count = (1 if categoria else 0) + (1 if tag else 0) %}
 {% if categories or tags %}
-<details class="card label-panel"{% if active_count %} open{% endif %}>
+<details class="card label-panel">
   <summary class="label-panel-head">
     <span class="label-panel-title">{{ icon("tag", 16) }} Filtrar por categoría o etiqueta{% if active_count %} <span class="badge">{{ active_count }} {{ "activo" if active_count == 1 else "activos" }}</span>{% endif %}</span>
     {{ icon("chevron-down", 16) }}
   </summary>
-  {% if categoria or tag %}<p class="label-panel-clear"><a class="btn btn-sm" href="/{% if q %}?q={{ q|urlencode }}{% endif %}#explorar">{{ icon("x", 16) }} Quitar filtros</a></p>{% endif %}
+  <p class="muted label-panel-note">Los recuentos son de toda la biblioteca, no de la búsqueda actual.</p>
   {% if categories %}
-  <p class="eyebrow">CATEGORÍAS</p>
+  <p class="eyebrow">CATEGORÍAS · en toda la biblioteca</p>
   <nav class="chips" aria-label="Filtrar por categoría">
     {% for c in categories %}
-    <a class="chip{% if categoria == c.slug %} active{% endif %}" href="/?categoria={{ c.slug }}{% if tag %}&amp;tag={{ tag|urlencode }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#explorar"{% if categoria == c.slug %} aria-current="true"{% endif %}>{{ c.name }} <span class="num">{{ c.count }}</span></a>
+    <a class="chip{% if categoria == c.slug %} active{% endif %}" href="{{ c.url }}"{% if categoria == c.slug %} aria-current="true"{% endif %}>{{ c.name }} <span class="num">{{ c.count }}</span></a>
     {% endfor %}
   </nav>
   {% endif %}
   {% if tags %}
-  <p class="eyebrow">ETIQUETAS</p>
-  <nav class="chips chips-tags" aria-label="Filtrar por etiqueta">
+  <p class="eyebrow">ETIQUETAS · en toda la biblioteca</p>
+  <label for="tag-filter" class="sr-only">Filtrar la lista de etiquetas</label>
+  <input type="search" id="tag-filter" class="tag-filter" data-chip-filter="#tag-chips" placeholder="Filtrar etiquetas…" autocomplete="off" hidden>
+  <nav class="chips chips-tags" id="tag-chips" aria-label="Filtrar por etiqueta">
     {% for t in tags %}
-    <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="/?tag={{ t.tag|urlencode }}{% if categoria %}&amp;categoria={{ categoria }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#explorar"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
+    <a class="chip chip-tag{% if tag == t.tag %} active{% endif %}" href="{{ t.url }}" data-chip-text="{{ t.tag }}"{% if tag == t.tag %} aria-current="true"{% endif %}>#{{ t.tag }} <span class="num">{{ t.count }}</span></a>
     {% endfor %}
   </nav>
+  {% if tag_total > tags|length %}<p class="muted">Se muestran las {{ tags|length }} más usadas de {{ tag_total }}.</p>{% endif %}
   {% endif %}
 </details>
 {% endif %}

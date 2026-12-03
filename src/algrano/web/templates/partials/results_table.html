@@ -1,21 +1,21 @@
 {% from "partials/label_chips.html" import row_labels %}
 {% from "partials/sort_th.html" import sort_th %}
-{% if q and pager %}<p class="num lib-meta">{{ pager.total }} resultado{{ "" if pager.total == 1 else "s" }}</p>{% endif %}
 <div class="table-wrap">
 <table class="lib-table">
-  <thead><tr>{{ sort_th("Vídeo", "titulo", sort) }}<th scope="col">Canal</th>{{ sort_th("Fecha", "fecha", sort) }}<th scope="col">Estado</th></tr></thead>
+  <thead><tr>{{ sort_th("Vídeo", "titulo", sort) }}<th scope="col" class="lib-col-channel">Canal</th>{{ sort_th("Fecha", "fecha", sort) }}{% if show_status %}<th scope="col" class="lib-col-status">Estado</th>{% endif %}</tr></thead>
   <tbody>
   {% for r in results %}
     <tr>
       <td class="lib-title">
         {% if r.has_page %}<a href="/c/{{ r.channel_slug }}/{{ r.slug }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
+        <div class="lib-rowmeta num"><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a> · {{ r.date_label }}{% if r.category %} · {{ r.category }}{% endif %}{% if r.status != "summarized" %} · <span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span>{% endif %}</div>
         {% if r.match %}<div class="muted lib-match">Coincide en: {{ r.match|join(", ") }}</div>{% endif %}
         {% if r.snippet %}<p class="muted lib-snippet">{% set ns = namespace(pos=0) %}{% for s, e in r.snippet_marks %}{{ r.snippet[ns.pos:s] }}<mark>{{ r.snippet[s:e] }}</mark>{% set ns.pos = e %}{% endfor %}{{ r.snippet[ns.pos:] }}</p>{% endif %}
         {{ row_labels(r) }}
       </td>
-      <td><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
-      <td class="date">{{ r.date_label }}</td>
-      <td><span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span></td>
+      <td class="lib-col-channel"><a href="/c/{{ r.channel_slug }}">{{ r.channel_name }}</a></td>
+      <td class="date lib-col-date">{{ r.date_label }}</td>
+      {% if show_status %}<td class="lib-col-status">{% if r.status != "summarized" %}<span class="badge badge-{{ r.status }}">{{ statuses[r.status] }}</span>{% endif %}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
