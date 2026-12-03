@@ -15,16 +15,24 @@
     {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
     {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
     {% if orden %}<input type="hidden" name="orden" value="{{ orden }}">{% endif %}
-    <label for="lib-q" class="command-label">Buscar en la biblioteca</label>
+    <label for="lib-q" class="sr-only">Buscar en la biblioteca</label>
+    <div class="lib-search-row">
+    <div class="command-bar lib-search-bar">
+    {{ icon("search", 18, "muted") }}
     <input type="search" id="lib-q" name="q" value="{{ q }}" placeholder="Buscar vídeos por título, categoría o etiqueta…"
            autocomplete="off"
            hx-get="/" hx-include="closest form" hx-trigger="input changed delay:250ms, search"
            hx-target="#lib-body" hx-select="#lib-body" hx-select-oob="#search-status" hx-swap="outerHTML" hx-push-url="true">
+    </div>
+    {% if categories or tags %}
+    {% set active_count = (1 if categoria else 0) + (1 if tag else 0) %}
+    <button type="button" class="btn lib-filter-btn" data-open-dialog="label-dialog" aria-haspopup="dialog">{{ icon("filter", 16) }} Filtrar{% if active_count %} <span class="badge badge-summarized">{{ active_count }}<span class="sr-only"> {{ "activo" if active_count == 1 else "activos" }}</span></span>{% endif %}</button>
+    {% endif %}
+    </div>
     <span id="search-status" class="sr-only" role="status">{% if active %}{{ pager.total }} resultado{{ "" if pager.total == 1 else "s" }}{% endif %}</span>
   </form>
 
   <div id="lib-body">
-  {% if not filtered %}{% include "partials/label_panel.html" %}{% endif %}
   {% if active %}
   {% include "partials/results_block.html" %}
   {% else %}
@@ -66,7 +74,7 @@
 {% endif %}
 
   {% endif %}
-  {% if filtered %}{% include "partials/label_panel.html" %}{% endif %}
+  {% include "partials/label_panel.html" %}
   </div>
 </section>
 {% endblock %}
