@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -284,6 +284,7 @@ def process_channel(
     labels_settings: LabelSettings | None = None,
     refresh_labels: bool = False,
     limit: int | None = None,
+    video_ids: Collection[str] | None = None,
     log: Log = lambda _m: None,
     list_videos: Callable[[str], ChannelListing] = list_channel_videos,
     process: Callable[..., Any] = pipeline.process_video,
@@ -323,8 +324,17 @@ def process_channel(
         )
         return not reusable
 
-    selected = select_entries(listing.entries, limit, needs_processing)
-    if limit is None:
+    candidates = listing.entries
+    if video_ids:
+        wanted = set(video_ids)
+        candidates = [e for e in candidates if e.video_id in wanted]
+    selected = select_entries(candidates, limit, needs_processing)
+    if video_ids:
+        log(
+            f"{len(listing.entries)} vídeos en el canal; "
+            f"se procesarán {len(selected)} seleccionados."
+        )
+    elif limit is None:
         log(f"{len(listing.entries)} vídeos en el canal; se procesarán {len(selected)}.")
     else:
         log(

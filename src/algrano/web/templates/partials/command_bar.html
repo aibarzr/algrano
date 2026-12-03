@@ -2,41 +2,59 @@
     Include with {% include "partials/command_bar.html" %}. -#}
 {% from "partials/icons.html" import icon %}
 {% set values = form if form is defined and form else (values if values is defined and values else {}) %}
+{% set limit_error = error and ("límite" in error) %}
+{% set lang_value = values.get('lang', '') %}
 <form class="command-form" method="post" action="/trabajos" novalidate
-      hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*">
+      hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
+      hx-on::after-swap="const u=this.querySelector('#url'); u.setAttribute('aria-invalid', this.querySelector('#detect [data-invalid]') ? 'true' : 'false'); if (this.querySelector('#limit-error').textContent.trim()) this.querySelector('details.options').open = true;">
   <label for="url" class="command-label">URL del vídeo o canal de YouTube</label>
   <div class="command-bar">
     {{ icon("search", 20, "muted") }}
     <input type="text" id="url" name="url" value="{{ values.get('url', '') }}" required{% if url_autofocus is defined and url_autofocus %} autofocus{% endif %} autocomplete="off"
+           aria-describedby="detect" aria-invalid="false"
            placeholder="Pega una URL de vídeo o canal de YouTube"
            hx-get="/nuevo/detectar" hx-trigger="keyup changed delay:300ms, input changed delay:300ms, load"
            hx-include="#limit" hx-target="#detect" hx-swap="innerHTML"
            hx-on:input="document.getElementById('command-error').replaceChildren()">
-    <span id="detect" class="detect"></span>
-    <button type="submit" class="btn btn-primary btn-submit" aria-label="Resumir vídeo o canal"><span class="btn-label">Resumir</span> {{ icon("arrow-right", 16) }}</button>
+    <button type="submit" id="submit-btn" class="btn btn-primary btn-submit" aria-label="Resumir vídeo o canal"><span class="btn-label">Resumir</span> {{ icon("arrow-right", 16) }}</button>
   </div>
-  <div id="command-error" class="command-error" aria-live="polite">{% if error %}{% include "partials/command_error.html" %}{% endif %}</div>
+  <div id="detect" class="detect" aria-live="polite"></div>
+  <div id="command-error" class="command-error" aria-live="polite">{% if error and not limit_error %}{% include "partials/command_error.html" %}{% endif %}</div>
   <p id="detect-hint" class="detect-hint muted" hidden></p>
-  <details class="options"{% if values.get('limit') or values.get('lang') or values.get('harness') or values.get('model') %} open{% endif %}>
+  <details class="options"{% if values.get('limit') or lang_value or values.get('harness') or values.get('model') or limit_error %} open{% endif %}>
     <summary>Opciones avanzadas {{ icon("chevron-down", 16) }}</summary>
     <div class="options-body">
-      <div class="grid-2">
+      <fieldset class="opt-group">
+        <legend>Idioma de los subtítulos</legend>
         <div class="field">
-          <label for="lang">Idioma de los subtítulos</label>
-          <input type="text" id="lang" name="lang" value="{{ values.get('lang', '') }}" placeholder="por defecto: es, luego en">
+          <label for="lang" class="sr-only">Idioma de los subtítulos</label>
+          <select id="lang" name="lang">
+            <option value=""{% if not lang_value %} selected{% endif %}>Automático (español, luego inglés)</option>
+            {% set langs = [("es", "Español"), ("en", "Inglés"), ("fr", "Francés"), ("de", "Alemán"), ("it", "Italiano"), ("pt", "Portugués"), ("ca", "Catalán")] %}
+            {% for code, name in langs %}<option value="{{ code }}"{% if lang_value == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            {% if lang_value and lang_value not in langs|map("first")|list %}<option value="{{ lang_value }}" selected>{{ lang_value }}</option>{% endif %}
+          </select>
+          <p class="field-hint">Es el idioma de los subtítulos que se descargan. El resumen se escribe siempre en español.</p>
         </div>
-        <div class="field" id="limit-field" {% if not values.get('limit') %}hidden{% endif %}>
+      </fieldset>
+      <fieldset class="opt-group">
+        <legend>Alcance</legend>
+        <div class="field" id="limit-field">
           <label for="limit">Máximo de vídeos pendientes a procesar (solo canales)</label>
-          <input type="number" id="limit" name="limit" min="1" value="{{ values.get('limit', '') }}" placeholder="todos">
+          <input type="number" id="limit" name="limit" min="1" value="{{ values.get('limit', '') }}" placeholder="todos"{% if limit_error %} aria-invalid="true"{% endif %} aria-describedby="limit-error">
         </div>
-      </div>
-      <label class="check"><input type="checkbox" name="refresh_summary" value="1" {% if values.get('refresh_summary') %}checked{% endif %}>
-        Regenerar el resumen con la transcripción guardada</label>
-      <label class="check"><input type="checkbox" name="refresh_labels" value="1" {% if values.get('refresh_labels') %}checked{% endif %}>
-        Volver a clasificar (categoría y etiquetas)</label>
-      <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-        <p class="muted">Cargando opciones del motor…</p>
-      </div>
+        <div id="limit-error" class="field-error" role="alert">{% if limit_error %}{{ error }}{% endif %}</div>
+        <label class="check"><input type="checkbox" name="refresh_summary" value="1" {% if values.get('refresh_summary') %}checked{% endif %}>
+          Regenerar el resumen con la transcripción guardada</label>
+        <label class="check"><input type="checkbox" name="refresh_labels" value="1" {% if values.get('refresh_labels') %}checked{% endif %}>
+          Volver a clasificar (categoría y etiquetas)</label>
+      </fieldset>
+      <details class="options nested"{% if values.get('harness') or values.get('model') or values.get('reasoning_effort') or values.get('timeout') %} open{% endif %}>
+        <summary>Configuración de ejecución {{ icon("chevron-down", 16) }}</summary>
+        <div hx-get="/harness-selector{% if selector_qs %}?{{ selector_qs }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
+          <p class="muted">Cargando opciones del motor…</p>
+        </div>
+      </details>
     </div>
   </details>
 </form>

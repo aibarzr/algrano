@@ -139,6 +139,7 @@ async def create_job(request: Request):
         "refresh_summary": values.get("refresh_summary", "") not in ("", "0", "false"),
         "refresh_labels": values.get("refresh_labels", "") not in ("", "0", "false"),
         "limit": values.get("limit"),
+        "video_ids": values.get("video_ids"),
         "harness": values.get("harness"),
         "model": values.get("model"),
         "reasoning_effort": values.get("reasoning_effort"),
@@ -148,6 +149,13 @@ async def create_job(request: Request):
         job = request.app.state.jobs.submit(params)
     except AlgranoError as e:
         if request.headers.get("hx-request"):
+            if "límite" in str(e):
+                # Error del campo «límite»: se muestra junto al campo (dentro de las opciones).
+                return HTMLResponse(
+                    escape(str(e)),
+                    status_code=400,
+                    headers={"HX-Retarget": "#limit-error", "HX-Reswap": "innerHTML"},
+                )
             return _render(request, "partials/command_error.html", status_code=400, error=str(e))
         return _form_page(request, values, str(e), 400)
     if request.headers.get("hx-request"):

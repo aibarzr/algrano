@@ -155,7 +155,7 @@ def test_channel_sorted_unknown_last(client):
     order = [table.index(t) for t in ("Video Dos", "Fallido", "Sin subs", "Video Uno", "Pendiente")]
     assert order == sorted(order)
     assert table.index("Suelto") < table.index("Pendiente")
-    assert "Procesar pendientes" in html and "Reintentar pendientes y fallidos" not in html
+    assert "Actualizar canal" in html and "Reintentar pendientes y fallidos" not in html
     assert CHANNEL_URL in html and "/harness-selector" in html
     assert "boom &lt;script&gt;" in html
 
@@ -732,3 +732,83 @@ def test_home_search_shows_total_reason_snippet_and_sorts(tmp_path):
     by_date = c.get("/?q=pasta&orden=fecha").text.split('id="results"')[1]
     assert by_date.index("Otro vídeo") < by_date.index("Pasta fresca")
     assert "&lt;b&gt;x&lt;/b&gt;" in c.get("/?q=musica").text
+
+
+def test_channel_row_actions_by_state(client, tmp_path):
+    from algrano.storage import read_json
+
+    cat = catalog_path(Store(tmp_path / "output").channel_dir("UC1", "Demo"))
+    data = read_json(cat)
+    data["videos"]["ggggggggggg"]["reason"] = (
+        "No hay subtítulos compatibles (es, en) para este vídeo. Idiomas disponibles: fr, de."
+    )
+    write_json(cat, data)
+    html = client.get("/c/demo").text
+    assert 'name="url" value="https://www.youtube.com/watch?v=eeeeeeeeeee"' in html
+    assert ">Reintentar</button>" in html
+    assert ">Resumir</button>" in html
+    assert "Resumir en francés" in html and 'name="lang" value="fr"' in html
+    assert html.count("Ver en YouTube") == 3  # solo filas sin resumen
+
+
+def test_channel_title_search(client):
+    html = client.get("/c/demo?q=sin+SUBS").text
+    table = html.split("<table")[1]
+    assert "Sin subs" in table and "Video Uno" not in table
+    assert "Ningún vídeo coincide" in client.get("/c/demo?q=zzz").text
+
+
+def test_channel_batch_button_acts_on_filter(client):
+    html = client.get("/c/demo?estado=failed").text
+    assert "Reintentar este 1 fallido" in html
+    assert 'name="video_ids" value="eeeeeeeeeee"' in html
+    assert "Actualizar canal" in html
+    assert "Se procesarán hasta 3 vídeos pendientes de 7" in html
+    assert 'name="video_ids"' not in client.get("/c/demo").text
+
+
+def test_channel_few_videos_puts_catalog_before_operations(tmp_path):
+    root = tmp_path / "output"
+    cdir = Store(root).channel_dir("UC2", "Chico")
+    write_json(
+        catalog_path(cdir),
+        {
+            "channel_url": "https://www.youtube.com/@chico",
+            "videos": {"zzzzzzzzzzz": {"title": "Unico", "status": "pending"}},
+        },
+    )
+    html = TestClient(create_app(root)).get("/c/chico").text
+    assert html.index("<table") < html.index("Actualizar canal")
+    assert 'class="ops"' in html
+
+
+def test_available_langs_and_names():
+    from algrano.web import library
+
+    assert library.available_langs("x. Idiomas disponibles: en, es-419.") == [
+        {"code": "en", "name": "inglés"},
+        {"code": "es-419", "name": "español (419)"},
+    ]
+    assert library.available_langs(None) == []
+
+
+def test_detect_states_and_invalid_url(client):
+    ok = client.get("/nuevo/detectar", params={"url": "https://www.youtube.com/@nuevo"}).text
+    assert "Procesar canal" in ok and "Se procesará todo el canal" in ok
+    known = client.get("/nuevo/detectar", params={"url": CHANNEL_URL}).text
+    assert "Actualizar canal" in known and "Se procesarán hasta 3 vídeos pendientes de 7" in known
+    video = client.get("/nuevo/detectar", params={"url": "https://youtu.be/zzzzzzzzzzz"}).text
+    assert "Resumir vídeo" in video
+    done = client.get(
+        "/nuevo/detectar", params={"url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"}
+    ).text
+    assert "Abrir síntesis" in done and 'href="/c/demo/' in done
+    bad = client.get("/nuevo/detectar", params={"url": "hola"}).text
+    assert "data-invalid" in bad and "Ejemplo:" in bad and "disabled" in bad
+
+
+def test_command_bar_groups_advanced_options(client):
+    html = client.get("/").text
+    assert "Configuración de ejecución" in html and "Alcance" in html
+    assert "El resumen se escribe siempre en español" in html
+    assert 'id="limit-error"' in html

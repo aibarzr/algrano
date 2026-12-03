@@ -153,6 +153,10 @@ class JobManager:
                 raise ConfigError("El límite debe ser un entero mayor o igual que 1.") from None
             if limit < 1:
                 raise ConfigError("El límite debe ser un entero mayor o igual que 1.")
+        video_ids = p.get("video_ids")
+        if isinstance(video_ids, str):
+            video_ids = [v.strip() for v in video_ids.split(",") if v.strip()]
+        video_ids = list(video_ids) if video_ids and kind == "channel" else None
         timeout = p.get("timeout")
         if timeout is not None:
             try:
@@ -170,6 +174,7 @@ class JobManager:
             "refresh_summary": bool(p.get("refresh_summary")),
             "refresh_labels": bool(p.get("refresh_labels")),
             "limit": limit if kind == "channel" else None,
+            "video_ids": video_ids,
             "harness": p.get("harness"),
             "model": p.get("model"),
             "reasoning_effort": p.get("reasoning_effort"),
@@ -345,6 +350,7 @@ class JobManager:
                     labels_settings=labels_settings,
                     limit=p["limit"],
                     log=log,
+                    **({"video_ids": p["video_ids"]} if p.get("video_ids") else {}),
                 )
                 counts = {
                     "summarized": res.summarized,

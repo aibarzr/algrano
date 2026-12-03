@@ -598,3 +598,34 @@ def test_sse_status_event_reflects_cancel_requested(tmp_path):
         body = "".join(response.iter_text())
     assert body.count("event: status") >= 2
     assert "Cancelación solicitada" in body.split("event: done")[0]
+
+
+def test_video_ids_restrict_channel_run(tmp_path):
+    seen = {}
+
+    def fake_channel(url, **kw):
+        seen.update(kw)
+        return ChannelRunResult(summarized=1)
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    client = client_for(app)
+    r = client.post(
+        "/trabajos",
+        content=f"url={CHANNEL}&video_ids=aaaaaaaaaaa,bbbbbbbbbbb",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    wait(app.state.jobs, r.headers["location"].rsplit("/", 1)[1])
+    assert seen["video_ids"] == ["aaaaaaaaaaa", "bbbbbbbbbbb"]
+
+
+def test_limit_error_is_retargeted_to_limit_field(tmp_path):
+    client = client_for(make_app(tmp_path))
+    r = client.post(
+        "/trabajos",
+        data={"url": CHANNEL, "limit": "0"},
+        headers={"HX-Request": "true"},
+    )
+    assert r.status_code == 400
+    assert r.headers["HX-Retarget"] == "#limit-error"
+    assert "límite" in r.text

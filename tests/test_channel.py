@@ -509,3 +509,11 @@ def test_labels_disabled_does_not_classify_reused(env):
         process=env.process,
     )
     assert llm.calls == 0
+
+
+def test_video_ids_restrict_run_to_selected_videos(env):
+    result = env.run(video_ids=[vid(2), vid(3)])
+    assert sorted(env.processed) == [vid(2), vid(3)]
+    assert result.summarized == 2
+    # El resto del canal queda registrado en el catálogo, sin procesar.
+    assert env.catalog()["videos"][vid(1)]["status"] == "pending"

@@ -1,12 +1,23 @@
+{#- Resultado de la detección: va bajo el campo URL. Actualiza por OOB el botón de envío y los avisos. -#}
+{% from "partials/icons.html" import icon %}
 {% if kind == "video" %}<span class="badge badge-source">Vídeo</span>
-{% if known %}<span class="badge badge-summarized">Ya resumido</span> <a class="detect-link" href="{{ known.href }}">Abrir</a>{% endif %}
+{% if known %}<span class="badge badge-summarized">Ya resumido</span> <span class="muted">{{ known.title }}</span>{% endif %}
 {% elif kind == "channel" %}<span class="badge badge-channel">Canal</span>
-{% if known %}<a class="detect-link" href="{{ known.href }}">En biblioteca · {{ known.pending }} pendiente{{ "s" if known.pending != 1 else "" }}</a>{% endif %}
-{% elif has_url %}<span class="badge badge-failed" title="{{ error or '' }}">URL no válida</span>
+{% if known %}<a class="detect-link" href="{{ known.href }}">En biblioteca · {{ known.pending }} pendiente{{ "s" if known.pending != 1 else "" }}</a>
+<span class="muted">
+{%- if limit %} Se procesarán hasta {{ limit }} {{ "vídeo pendiente" if limit == "1" else "vídeos pendientes" }}{% if known.to_process %} de {{ known.to_process }}{% endif %}.
+{%- elif known.to_process %} Se procesarán hasta {{ known.to_process }} {{ "vídeo pendiente" if known.to_process == 1 else "vídeos pendientes" }} de {{ known.total }}.
+{%- else %} No hay vídeos pendientes; se buscarán vídeos nuevos.{% endif %}</span>
+{% else %}<span class="muted">{% if limit %}Se procesarán hasta {{ limit }} vídeos (los más recientes pendientes).{% else %}Se procesará todo el canal.{% endif %}</span>{% endif %}
+{% elif has_url %}<span class="badge badge-failed" data-invalid>URL no válida</span>
+<span class="field-error">{{ error or "No se reconoce esta URL." }} Ejemplo: https://www.youtube.com/watch?v=… o https://www.youtube.com/@canal</span>
 {% endif %}
+{% if kind == "video" and known %}<a id="submit-btn" class="btn btn-primary btn-submit" href="{{ known.href }}" hx-swap-oob="true">Abrir síntesis</a>
+{% elif has_url and not kind %}<button type="submit" id="submit-btn" class="btn btn-primary btn-submit" disabled aria-disabled="true" hx-swap-oob="true"><span class="btn-label">Resumir</span></button>
+{% else %}<button type="submit" id="submit-btn" class="btn btn-primary btn-submit" hx-swap-oob="true"><span class="btn-label">{% if kind == "video" %}Resumir vídeo{% elif kind == "channel" %}{{ "Actualizar canal" if known else "Procesar canal" }}{% else %}Resumir{% endif %}</span> {{ icon("arrow-right", 16) }}</button>{% endif %}
 {% if kind == "video" and known %}<p id="detect-hint" class="detect-hint muted" hx-swap-oob="true">Ya existe un resumen: al enviar se reutilizará el guardado. Marca «Regenerar el resumen» para generarlo de nuevo.</p>
 {% else %}<p id="detect-hint" class="detect-hint muted" hx-swap-oob="true" hidden></p>{% endif %}
-<div class="field" id="limit-field" hx-swap-oob="true" {% if kind != "channel" %}hidden{% endif %}>
+<div class="field" id="limit-field" hx-swap-oob="true">
   <label for="limit">Máximo de vídeos pendientes a procesar (solo canales)</label>
   <input type="number" id="limit" name="limit" min="1" value="{{ limit }}" placeholder="todos">
 </div>
