@@ -1,16 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" width="320" height="72" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 5 210 66" width="210" height="66" fill="none">
   <!-- Wordmark: 'algrano' -->
   <!-- Note: Use fill="#FFFFFF" for Dark Mode and fill="#FFFFFF" for Light Mode -->
   <text x="8" y="52" font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif" font-weight="800" font-size="52" letter-spacing="-2" fill="#FFFFFF">algrano</text>
-  
-  <!-- Focus Dot / Multimodal Convergence Isotype -->
-  <g transform="translate(216, 40)">
-    <circle cx="0" cy="0" r="10.5" fill="#10B981"/>
-    <!-- Three converging rays representing Video, Audio, and Text -->
-    <path d="M-8.8 -4.2 L-1.5 -1" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
-    <path d="M-9.8 0 L-1.5 0" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
-    <path d="M-8.8 4.2 L-1.5 1" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round"/>
-    <!-- Core synthesis point -->
-    <circle cx="1.5" cy="0" r="2" fill="#FFFFFF"/>
-  </g>
+
+  <!-- Isotipo: punto de foco con cinco haces calados que convergen en el núcleo de síntesis -->
+  <path fill="#10B981" transform="translate(196.60 46.26) scale(0.7333)" d="M3.44 -2L3.96 -2A2.3 2.3 0 0 1 7.4 0A2.3 2.3 0 0 1 3.96 2L3.44 2A0.4 0.4 0 0 0 3.14 2.13L-3.36 9.36A0.4 0.4 0 0 0 -3.19 10A10.5 10.5 0 1 0 -3.19 -10A0.4 0.4 0 0 0 -3.36 -9.36L3.14 -2.13A0.4 0.4 0 0 0 3.44 -2ZM-1.36 -0.75L-10.03 -0.75A0.4 0.4 0 0 1 -10.43 -1.2A10.5 10.5 0 0 1 -9.37 -4.74A0.4 0.4 0 0 1 -8.85 -4.92L-1.2 -1.52A0.4 0.4 0 0 1 -1.36 -0.75ZM-1.36 0.75L-10.03 0.75A0.4 0.4 0 0 0 -10.43 1.2A10.5 10.5 0 0 0 -9.37 4.74A0.4 0.4 0 0 0 -8.85 4.92L-1.2 1.52A0.4 0.4 0 0 0 -1.36 0.75ZM-0.59 -2.89L-7.89 -6.14A0.4 0.4 0 0 1 -8.03 -6.76A10.5 10.5 0 0 1 -5.47 -8.96A0.4 0.4 0 0 1 -4.96 -8.89L-0.13 -3.52A0.4 0.4 0 0 1 -0.59 -2.89ZM-0.59 2.89L-7.89 6.14A0.4 0.4 0 0 0 -8.03 6.76A10.5 10.5 0 0 0 -5.47 8.96A0.4 0.4 0 0 0 -4.96 8.89L-0.13 3.52A0.4 0.4 0 0 0 -0.59 2.89Z"/>
 </svg>

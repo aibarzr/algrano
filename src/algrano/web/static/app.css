@@ -233,7 +233,11 @@ td.num, td.date, th.num { font-family: var(--font-mono); white-space: nowrap; }
 .topbar-inner { display: flex; align-items: center; gap: var(--space-8); height: 56px; margin: 0 auto; }
 .wordmark { display: inline-flex; align-items: center; gap: 2px; font: 800 24px/1 var(--font-display); letter-spacing: -0.03em; color: var(--text-primary); }
 .wordmark:hover { text-decoration: none; }
-.wordmark-dot { display: block; margin-top: 4px; }
+/* Isotipo con la proporción del logotipo original (Plus Jakarta Sans 800, altura x 0.546em):
+   diámetro 0.54× la altura x, 0.033em de separación con la «o» y 0.038em por debajo de la línea base.
+   El margen descuenta el interletrado negativo que el navegador aplica tras la «o». */
+.wordmark-lockup { white-space: nowrap; }
+.wordmark-dot { display: inline-block; width: 0.296em; height: 0.296em; margin-left: 0.03em; vertical-align: -0.0377em; }
 .nav { display: flex; align-items: center; gap: var(--space-1); flex: 1; }
 .nav a { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); padding: 18px var(--space-3); font: 500 13px/1 var(--font-body); color: var(--text-secondary); }
 @media (hover: hover) and (pointer: fine) { .nav a:hover { color: var(--text-primary); text-decoration: none; } }
