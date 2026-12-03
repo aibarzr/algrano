@@ -374,7 +374,8 @@ def test_active_filters_chips_remove_links_keep_query(labeled):
     html = labeled.get("/?q=dos&categoria=tecnologia&tag=python&orden=titulo").text
     assert 'aria-label="Quitar filtro categoría Tecnología"' in html
     assert 'aria-label="Quitar filtro etiqueta #python"' in html
-    assert 'href="/?q=dos&amp;tag=python&amp;orden=titulo"' in html  # sin categoría, conserva q y orden
+    # sin categoría, conserva q y orden
+    assert 'href="/?q=dos&amp;tag=python&amp;orden=titulo"' in html
     assert "Quitar todos" in html
     one = labeled.get("/?categoria=tecnologia").text
     assert "Quitar todos" not in one
@@ -506,7 +507,8 @@ def test_post_labels_cross_origin_rejected(labeled):
 
 def test_labels_form_uses_datalist_and_tag_input(labeled):
     html = labeled.get("/c/demo/video-uno").text
-    assert 'name="category"' in html and 'list="lbl-cats"' in html and '<datalist id="lbl-cats">' in html
+    assert 'name="category"' in html and 'list="lbl-cats"' in html
+    assert '<datalist id="lbl-cats">' in html
     assert 'name="new_category" value=""' in html and "<select id=\"lbl-category\"" not in html
     assert "data-tag-input" in html and 'name="tags"' in html and "/static/labels.js" in html
 
@@ -516,7 +518,8 @@ def test_relabel_buttons_on_pages(labeled):
     assert 'action="/trabajos/reclasificar"' in video
     assert 'name="video" value="video-legacy"' in video
     assert 'name="force" value="1"' in video  # manual: pide confirmación y fuerza
-    assert "data-confirm=" in video and 'id="confirm-dialog"' in video and "onclick" not in video.split("relabel-form")[1][:600]
+    assert "data-confirm=" in video and 'id="confirm-dialog"' in video
+    assert "onclick" not in video.split("relabel-form")[1][:600]
     auto = labeled.get("/c/demo/video-uno").text
     assert 'name="force"' not in auto
     channel = labeled.get("/c/demo").text
@@ -603,7 +606,13 @@ def test_home_search_label_and_placeholder(client):
 
 def test_home_order_and_filters_panel(labeled):
     html = labeled.get("/").text
-    pos = [html.index(s) for s in ("Condensa un vídeo", "Últimos resúmenes", "<h2 class=\"lib-section-title\">Canales", "Filtrar por categoría o etiqueta")]
+    marks = (
+        "Condensa un vídeo",
+        "Últimos resúmenes",
+        '<h2 class="lib-section-title">Canales',
+        "Filtrar por categoría o etiqueta",
+    )
+    pos = [html.index(s) for s in marks]
     assert pos[0] < pos[2]
     assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
     assert "CLASIFICACIÓN CON IA" not in html and "Etiquetar síntesis sin clasificar" not in html
@@ -622,7 +631,10 @@ def test_video_header_toolbar_and_reason_in_form(labeled):
     store = Store(labeled.app.state.output)
     cdir = store.channel_dir("UC1", "Demo")
     write_labels(
-        store, cdir, "video-legacy", Labels("Cocina", ["a", "b", "c", "d", "e"], "auto", reason="Habla de pasta")
+        store,
+        cdir,
+        "video-legacy",
+        Labels("Cocina", ["a", "b", "c", "d", "e"], "auto", reason="Habla de pasta"),
     )
     html = labeled.get("/c/demo/video-legacy").text
     assert 'class="more-menu"' in html and 'id="regen-open"' in html

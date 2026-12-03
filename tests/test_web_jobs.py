@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from datetime import UTC
 
 import pytest
 from fastapi.testclient import TestClient
@@ -262,11 +263,11 @@ def test_channel_progress_tracked_and_streamed(tmp_path):
 
 
 def test_relative_time():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from algrano.web.timefmt import relative_time
 
-    now = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
     assert relative_time(now - timedelta(seconds=10), now) == "ahora"
     assert relative_time(now - timedelta(minutes=3), now) == "hace 3 min"
     assert relative_time(now - timedelta(hours=2, minutes=5), now) == "hace 2 h"
@@ -326,7 +327,9 @@ def test_htmx_submit_success_redirects(tmp_path):
 def test_plain_submit_error_still_renders_page(tmp_path):
     client = client_for(make_app(tmp_path))
     r = client.post(
-        "/trabajos", content="url=hola", headers={"Content-Type": "application/x-www-form-urlencoded"}
+        "/trabajos",
+        content="url=hola",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     assert r.status_code == 400
     assert "<html" in r.text

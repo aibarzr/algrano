@@ -68,7 +68,9 @@ def _sort_ctx(request: Request, orden: str, anchor: str = "") -> dict:
     }
 
 
-def _paged(request: Request, rows: list[dict], pagina: str, anchor: str = "") -> tuple[list[dict], dict]:
+def _paged(
+    request: Request, rows: list[dict], pagina: str, anchor: str = ""
+) -> tuple[list[dict], dict]:
     """Página de `rows` y datos del paginador (enlaces conservan el resto de parámetros)."""
     total = len(rows)
     shown, page, pages = library.paginate(rows, _page_number(pagina))
