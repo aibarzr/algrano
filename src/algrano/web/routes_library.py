@@ -87,13 +87,12 @@ def _paged(request: Request, rows: list[dict], pagina: str, anchor: str = "") ->
     return shown, pager
 
 
-def _explorer_url(q: str = "", categoria: str = "", tag: str = "", orden: str = "", pagina: str = "") -> str:
+def _explorer_url(
+    q: str = "", categoria: str = "", tag: str = "", orden: str = "", pagina: str = ""
+) -> str:
     """URL del explorador con el estado dado (los vacíos se omiten)."""
-    params = [
-        (k, v)
-        for k, v in (("q", q), ("categoria", categoria), ("tag", tag), ("orden", orden), ("pagina", pagina))
-        if v
-    ]
+    pairs = (("q", q), ("categoria", categoria), ("tag", tag), ("orden", orden), ("pagina", pagina))
+    params = [(k, v) for k, v in pairs if v]
     return "/" + (f"?{urlencode(params)}" if params else "")
 
 
