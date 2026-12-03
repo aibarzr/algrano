@@ -133,7 +133,7 @@ def test_home_has_command_bar(client):
     html = client.get("/").text
     assert 'action="/trabajos"' in html and 'name="url"' in html
     assert "Condensa un vídeo o un canal" in html
-    assert "resumidos" in html and "4 / 7" in html and 'class="progress' not in html
+    assert "resumidos" in html and "4 de 7 resumidos" in html and 'class="progress' not in html
 
 
 def test_search(client):
@@ -183,6 +183,7 @@ def test_video_page(client):
     assert 'data-seconds="65"' in html and "1:05" in html and "t=65s" in html
     assert "mundo &lt;b&gt;x&lt;/b&gt;" in html
     assert "chip-ts" in html
+    assert 'aria-label="Reproducir desde 1:05"' in html and "Subtítulos manuales en español" in html
     assert 'class="seg cited"' in html and 'class="seg"' in html
     assert 'name="refresh_summary" value="1"' in html and 'name="lang" value="es"' in html
     assert "antiguo" not in html and "automática" not in html
@@ -228,6 +229,13 @@ def test_track_switching(client):
 def test_recent(client):
     recent = library.recent_summaries(Store(client.app.state.output), 2)
     assert len(recent) == 2 and recent[0]["mtime"] >= recent[1]["mtime"]
+    assert recent[0]["summarized_label"]
+
+
+def test_subtitle_label_maps_codes():
+    assert library.subtitle_label("es", True) == "Subtítulos automáticos en español"
+    assert library.subtitle_label("en-US", False) == "Subtítulos manuales en inglés"
+    assert library.subtitle_label("ja", False) == "Subtítulos manuales en ja"
 
 
 @pytest.mark.parametrize(
@@ -439,7 +447,8 @@ def test_relabel_buttons_on_pages(labeled):
     auto = labeled.get("/c/demo/video-uno").text
     assert 'name="force"' not in auto
     channel = labeled.get("/c/demo").text
-    assert 'name="canal" value="demo"' in channel and "Clasificar pendientes" in channel
+    assert 'name="canal" value="demo"' in channel
+    assert "Etiquetar síntesis sin clasificar" in channel
     home = labeled.get("/").text
     assert 'action="/trabajos/reclasificar"' not in home  # la acción de biblioteca vive en Ajustes
     settings = labeled.get("/ajustes").text
@@ -524,7 +533,7 @@ def test_home_order_and_filters_panel(labeled):
     pos = [html.index(s) for s in ("Condensa un vídeo", "Últimos resúmenes", "<h2 class=\"lib-section-title\">Canales", "Filtrar por categoría o etiqueta")]
     assert pos == sorted(pos)
     assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
-    assert "CLASIFICACIÓN CON IA" not in html and "Clasificar pendientes" not in html
+    assert "CLASIFICACIÓN CON IA" not in html and "Etiquetar síntesis sin clasificar" not in html
     active = labeled.get("/?categoria=tecnologia").text
     assert "<details class=\"card label-panel\" open>" in active and "1 activo" in active
 

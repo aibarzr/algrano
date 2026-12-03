@@ -17,7 +17,7 @@
 {% if profile and profile.dominant %}
 <p class="lib-habitual"><span class="eyebrow">TEMÁTICA HABITUAL</span>
   <a class="chip chip-cat" href="/categoria/{{ dominant_slug }}">{{ profile.dominant }}</a>
-  {% if profile.n %}<span class="num">{{ profile.share }}/{{ profile.n }} vídeos recientes</span>{% endif %}
+  {% if profile.n %}<span class="num">{{ profile.share }} de los últimos {{ profile.n }} vídeos clasificados</span>{% endif %}
   {% if profile.pinned %}<span class="badge">fijada</span>{% endif %}
 </p>
 {% endif %}

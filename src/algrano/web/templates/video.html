@@ -5,7 +5,7 @@
 {% block wrap_class %}wrap-read{% endblock %}
 {% macro point(p) -%}
   {{ p.text }}
-  {%- if p.links %} <span class="ts-group">{% for l in p.links %}<a class="chip-ts" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener">{{ l.label }}</a>{% if not loop.last %} {% endif %}{% endfor %}</span>{% endif %}
+  {%- if p.links %} <span class="ts-group">{% for l in p.links %}<a class="chip-ts chip-play" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener" aria-label="Reproducir desde {{ l.label }}">{{ icon("play", 12) }}{{ l.label }}</a>{% if not loop.last %} {% endif %}{% endfor %}</span>{% endif %}
 {%- endmacro %}
 {% block content %}
 <div id="video-root" data-video-id="{{ v.video_id }}" data-title="{{ v.title }}" data-url="{{ v.url }}">
@@ -15,8 +15,7 @@
 <div class="row lib-metarow">
   <span class="num">{{ v.date_label }}</span>
   <span class="num">{% if v.duration_label %}{{ v.duration_label }} → {% endif %}{{ v.read_minutes }}m lectura</span>
-  <span class="badge">{{ v.lang }}</span>
-  {% if v.auto %}<span class="badge badge-no_subtitles" title="Resumen basado en subtítulos automáticos; pueden contener errores.">automática</span>{% endif %}
+  <span class="badge{% if v.auto %} badge-no_subtitles{% endif %}"{% if v.auto %} title="Resumen basado en subtítulos automáticos; pueden contener errores."{% endif %}>{{ v.subtitle_label }}</span>
 </div>
 
 {% include "partials/labels_block.html" %}
@@ -35,7 +34,7 @@
         <label for="pista" class="muted">Pista</label>
         <select id="pista" name="pista" onchange="this.form.submit()" aria-label="Pista">
           {% for t in v.tracks %}
-          <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.lang }} · {{ "automática" if t.auto else "manual" }}</option>
+          <option value="{{ t.key }}" {% if t.key == v.track %}selected{% endif %}>{{ t.label }}</option>
           {% endfor %}
         </select>
       </form>

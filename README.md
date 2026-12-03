@@ -172,7 +172,7 @@ Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el
   - «Últimos resúmenes»: los 8 más recientes, con miniatura, canal, fecha e idea central.
   - «Canales»: cada canal con sus contadores (resumidos, pendientes, sin subtítulos, fallidos) y la fecha de actualización.
   - «Buscar vídeos»: busca por título, categoría o etiqueta, y el panel «Filtrar por categoría o etiqueta» filtra por ambas. Los resultados se pueden ordenar por título o fecha.
-- **Canal**: contadores del canal y enlace a YouTube. Muestra la temática habitual y, si lo detecta, el aviso de posible cambio de temática. «Clasificar pendientes» y «Reclasificar todo» clasifican con IA los vídeos del canal. «Procesar pendientes», con un límite opcional, procesa los vídeos nuevos y reintenta los pendientes y fallidos. La tabla de vídeos se filtra por estado y se ordena por título o fecha.
+- **Canal**: contadores del canal y enlace a YouTube. Muestra la temática habitual y, si lo detecta, el aviso de posible cambio de temática. «Etiquetar síntesis sin clasificar» y «Reclasificar todo» clasifican con IA los vídeos del canal. «Procesar pendientes», con un límite opcional, procesa los vídeos nuevos y reintenta los pendientes y fallidos. La tabla de vídeos se filtra por estado y se ordena por título o fecha.
 - **Vídeo**: categoría y etiquetas como chips enlazados, duración, tiempo de lectura e idioma de la pista (con aviso si los subtítulos son automáticos). Tiene dos pestañas:
   - «Síntesis»: idea central, «Resumen», «Puntos clave» y «Ejemplos». Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto.
   - «Transcripción»: los segmentos citados aparecen resaltados y llevan un enlace «Ver en la síntesis». Tiene buscador propio.
@@ -184,7 +184,7 @@ Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el
   - Motor por defecto y tiempo límite global.
   - Por cada motor: modelo, razonamiento, tiempo límite y ejecutable, con un aviso de si se encuentra el ejecutable.
   - Junto a cada campo aparecen el valor efectivo y su origen.
-  - La tarjeta «Clasificación con IA» lanza «Clasificar pendientes» o «Reclasificar todo» sobre toda la biblioteca.
+  - La tarjeta «Clasificación con IA» lanza «Etiquetar síntesis sin clasificar» o «Reclasificar todo» sobre toda la biblioteca.
   - La sección `[labels]` no se edita desde aquí.
 
 <p align="center">
