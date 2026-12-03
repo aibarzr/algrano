@@ -7,8 +7,8 @@
 {% set cur_tags = submitted.tags if submitted else orig_tags %}
 <section id="labels-block" class="labels-block" aria-label="Categoría y etiquetas">
   <div class="row labels-chips">
-    {% if lb and lb.category %}<a class="chip chip-cat" href="/categoria/{{ lb.category_slug }}">{{ lb.category }}</a>{% endif %}
-    {% if lb %}{% for t in lb.tags %}<a class="chip chip-tag{% if loop.index > 3 %} tag-extra{% endif %}" href="/t/{{ t }}">#{{ t }}</a>{% endfor %}
+    {% if lb and lb.category %}<a class="chip chip-cat" href="/?{{ {'categoria': lb.category_slug}|urlencode }}">{{ lb.category }}</a>{% endif %}
+    {% if lb %}{% for t in lb.tags %}<a class="chip chip-tag{% if loop.index > 3 %} tag-extra{% endif %}" href="/?{{ {'tag': t}|urlencode }}">#{{ t }}</a>{% endfor %}
     {% if lb.tags|length > 3 %}<button type="button" class="chip chip-more" aria-expanded="false"
       onclick="var b=document.getElementById('labels-block');var o=b.classList.toggle('tags-open');this.setAttribute('aria-expanded',String(o));this.textContent=o?'menos':'+{{ lb.tags|length - 3 }}'">+{{ lb.tags|length - 3 }}</button>{% endif %}{% endif %}
     {% if not lb %}<span class="muted">Sin clasificar</span>

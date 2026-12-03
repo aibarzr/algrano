@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from datetime import UTC
 
 import pytest
 from fastapi.testclient import TestClient
@@ -262,11 +263,11 @@ def test_channel_progress_tracked_and_streamed(tmp_path):
 
 
 def test_relative_time():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from algrano.web.timefmt import relative_time
 
-    now = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
     assert relative_time(now - timedelta(seconds=10), now) == "ahora"
     assert relative_time(now - timedelta(minutes=3), now) == "hace 3 min"
     assert relative_time(now - timedelta(hours=2, minutes=5), now) == "hace 2 h"
@@ -326,7 +327,9 @@ def test_htmx_submit_success_redirects(tmp_path):
 def test_plain_submit_error_still_renders_page(tmp_path):
     client = client_for(make_app(tmp_path))
     r = client.post(
-        "/trabajos", content="url=hola", headers={"Content-Type": "application/x-www-form-urlencoded"}
+        "/trabajos",
+        content="url=hola",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     assert r.status_code == 400
     assert "<html" in r.text
@@ -710,7 +713,7 @@ def test_failed_missing_language_offers_retry_per_language(tmp_path):
     job = app.state.jobs.submit({"url": VIDEO, "lang": "es"})
     wait(app.state.jobs, job.id)
     page = client.get(f"/trabajos/{job.id}").text
-    assert "Reintentar en en" in page and "Reintentar en fr" in page
+    assert "Reintentar en inglés" in page and "Reintentar en francés" in page
     assert 'action="/trabajos"' in page and 'name="lang" value="fr"' in page
     assert 'name="lang" value="es"' not in page
     assert f'name="url" value="{VIDEO}"' in page
@@ -749,6 +752,19 @@ def test_provider_stop_actions(tmp_path):
     page = client.get(f"/trabajos/{job.id}").text
     assert "Reanudar pendientes" in page and "Cambiar de motor" in page
     assert "/nuevo?url=" in page
+
+
+def test_retry_keeps_channel_video_scope(tmp_path):
+    def stopped(url, **kw):
+        return ChannelRunResult(summarized=1, pending=2, stopped_by_provider=True)
+
+    app = make_app(tmp_path, process_channel=stopped)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": CHANNEL, "video_ids": ["aaaaaaaaaaa", "bbbbbbbbbbb"]})
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert 'name="video_ids" value="aaaaaaaaaaa,bbbbbbbbbbb"' in page
+    assert "/nuevo?" in page and "video_ids=aaaaaaaaaaa%2Cbbbbbbbbbb" in page
 
 
 def test_job_not_found_links(tmp_path):

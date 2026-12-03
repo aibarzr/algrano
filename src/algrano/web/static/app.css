@@ -596,8 +596,6 @@ details.options.nested { margin: 0 0 var(--space-3); }
 .btn:active, .btn-primary:active, .chip:active, .chip-ts:active, .theme-toggle:active { transform: scale(0.97); }
 
 /* ---- ajustes: clasificación con IA (fuera del formulario de configuración) ---- */
-.settings-relabel { margin-top: var(--space-8); }
-.settings-relabel > h2:first-child { margin: 0 0 var(--space-2); }
 
 /* ---- jobs: lista, detalle y recuperación ---- */
 .jobs-section { margin: var(--space-6) 0 var(--space-2); font-size: 16px; }

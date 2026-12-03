@@ -37,8 +37,8 @@
   {% elif channel_href %}<a class="btn btn-primary" href="{{ channel_href }}">Abrir canal</a>{% endif %}
   {% if channel_href and counts and counts.failed %}<a class="btn" href="{{ channel_href }}?estado=failed">Ver {{ counts.failed }} fallido{{ "s" if counts.failed != 1 else "" }}</a>{% endif %}
   {% if job.result.get("relabel_counts") and job.result.get("back_href") %}
-  {% set dest = "el vídeo" if job.params.video else ("el canal" if job.params.canal else "la biblioteca") %}
-  <a class="btn btn-primary" href="{{ job.result.back_href }}">Volver a {{ dest }}</a>
+  {% set dest = "al vídeo" if job.params.video else ("al canal" if job.params.canal else "a la biblioteca") %}
+  <a class="btn btn-primary" href="{{ job.result.back_href }}">Volver {{ dest }}</a>
   {% endif %}
 </div>
 {% if job.result.get("summary_path") and not summary_href %}<p class="muted mono">{{ job.result.summary_path }}</p>{% endif %}
@@ -56,7 +56,7 @@
 <div class="callout callout-error">{{ icon("alert-triangle", 16) }} {{ job.result.error }}</div>
 <div class="job-actions">
   {% if alt_langs %}
-  {% for code in alt_langs %}{{ resubmit("Reintentar en " ~ code, lang=code, primary=loop.first) }}{% endfor %}
+  {% for code in alt_langs %}{{ resubmit("Reintentar en " ~ (code|idioma), lang=code, primary=loop.first) }}{% endfor %}
   {% else %}
   {{ resubmit("Reintentar", primary=True) }}
   {% endif %}
