@@ -169,14 +169,22 @@ def list_channel_videos(
 # --------------------------------------------------------------------------- selección
 
 
-def select_entries(entries: list[ChannelEntry], limit: int | None) -> list[ChannelEntry]:
-    """Sin límite, todas en orden de enumeración; con límite, las N más recientes (fecha
-    descendente, sin fecha al final, orden estable entre iguales)."""
+def select_entries(
+    entries: list[ChannelEntry],
+    limit: int | None,
+    needs_processing: Callable[[ChannelEntry], bool] | None = None,
+) -> list[ChannelEntry]:
+    """Sin límite, todas en orden de enumeración. Con límite, como máximo N vídeos que
+    necesitan procesarse (según `needs_processing`; todos si es None), los más recientes
+    primero (fecha descendente, sin fecha al final, orden estable entre iguales)."""
     if limit is None:
         return list(entries)
     dated = sorted((e for e in entries if e.upload_date), key=lambda e: e.upload_date, reverse=True)
     undated = [e for e in entries if not e.upload_date]
-    return (dated + undated)[:limit]
+    ordered = dated + undated
+    if needs_processing is not None:
+        ordered = [e for e in ordered if needs_processing(e)]
+    return ordered[:limit]
 
 
 # --------------------------------------------------------------------------- catálogo
@@ -303,8 +311,26 @@ def process_channel(
         profile = channel_profile(store, channel_dir)
         return write_index(channel_dir, listing.channel_name, catalog, profile=profile)
 
-    selected = select_entries(listing.entries, limit)
-    log(f"{len(listing.entries)} vídeos en el canal; se procesarán {len(selected)}.")
+    def needs_processing(entry: ChannelEntry) -> bool:
+        item = videos[entry.video_id]
+        summary_file = item.get("summary_file")
+        reusable = (
+            item["status"] == "summarized"
+            and summary_file
+            and (channel_dir / summary_file).exists()
+            and not refresh_summary
+            and not refresh_labels
+        )
+        return not reusable
+
+    selected = select_entries(listing.entries, limit, needs_processing)
+    if limit is None:
+        log(f"{len(listing.entries)} vídeos en el canal; se procesarán {len(selected)}.")
+    else:
+        log(
+            f"{len(listing.entries)} vídeos en el canal; se procesarán {len(selected)} "
+            f"pendientes (máximo {limit})."
+        )
     result = ChannelRunResult(catalog_path=cpath)
     save()
 

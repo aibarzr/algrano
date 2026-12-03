@@ -247,6 +247,7 @@ async def edit_labels(request: Request, canal: str, video: str):
         "all_categories": [c["name"] for c in library.list_categories(store)],
         "error": error,
         "editing": error is not None,
+        "submitted": {"category": chosen, "tags": tags} if error else None,
     }
     if not htmx:
         return _render(request, "video.html", ctx, status_code=400)

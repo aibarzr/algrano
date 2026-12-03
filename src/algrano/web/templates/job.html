@@ -10,7 +10,7 @@
 <h1 class="job-title">{{ {"channel": "Canal", "relabel": "Reclasificar"}.get(job.kind, "Vídeo") }} <span class="mono job-url">{{ job.params.url }}</span></h1>
 {% include "partials/job_meta.html" %}
 <div {% if job.is_active %}hx-ext="sse" sse-connect="/trabajos/{{ job.id }}/stream" sse-close="done"{% endif %}>
-  <div id="job-state" role="status" aria-live="polite"{% if job.is_active %} sse-swap="done"{% endif %}>
+  <div id="job-state" role="status" aria-live="polite"{% if job.is_active %} sse-swap="status,done"{% endif %}>
     {% include "partials/job_state.html" %}
   </div>
   <h2>Registro</h2>

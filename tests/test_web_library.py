@@ -639,3 +639,21 @@ def test_empty_url_submit_returns_styled_error(client):
     )
     assert response.status_code == 400
     assert "callout-error" in response.text and "Introduce la URL" in response.text
+
+
+def test_post_labels_error_preserves_submitted_values(labeled):
+    resp = labeled.post(
+        "/c/demo/video-uno/etiquetas",
+        data={"category": "", "new_category": "", "tags": "uno, dos"},
+        headers={**LOCAL, "HX-Request": "true"},
+    )
+    assert resp.status_code == 400
+    assert 'value="uno, dos"' in resp.text and 'data-original="python, ia"' in resp.text
+    assert 'aria-invalid="true"' in resp.text and 'aria-describedby="lbl-error"' in resp.text
+    assert 'id="lbl-error"' in resp.text and "autofocus" in resp.text
+    form_tag = resp.text.split('id="labels-form"')[1].split(">")[0]
+    assert "hidden" not in form_tag
+
+
+def test_base_enables_swap_of_400_responses(labeled):
+    assert 'name="htmx-config"' in labeled.get("/").text

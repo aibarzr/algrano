@@ -7,6 +7,6 @@
 {% if kind == "video" and known %}<p id="detect-hint" class="detect-hint muted" hx-swap-oob="true">Ya existe un resumen: al enviar se reutilizará el guardado. Marca «Regenerar el resumen» para generarlo de nuevo.</p>
 {% else %}<p id="detect-hint" class="detect-hint muted" hx-swap-oob="true" hidden></p>{% endif %}
 <div class="field" id="limit-field" hx-swap-oob="true" {% if kind != "channel" %}hidden{% endif %}>
-  <label for="limit">Límite de vídeos recientes (solo canales)</label>
+  <label for="limit">Máximo de vídeos pendientes a procesar (solo canales)</label>
   <input type="number" id="limit" name="limit" min="1" value="{{ limit }}" placeholder="todos">
 </div>

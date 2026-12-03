@@ -1,6 +1,10 @@
 {% from "partials/icons.html" import icon %}
-{#- Categoría, etiquetas y formulario de edición de un vídeo. Contexto: v, all_categories, error, editing. -#}
+{#- Categoría, etiquetas y formulario de edición de un vídeo. Contexto: v, all_categories, error, editing, submitted (valores enviados si hubo error). -#}
 {% set lb = v.labels %}
+{% set orig_cat = lb.category if lb and lb.category else "" %}
+{% set orig_tags = lb.tags|join(', ') if lb else "" %}
+{% set cur_cat = submitted.category if submitted else orig_cat %}
+{% set cur_tags = submitted.tags if submitted else orig_tags %}
 <section id="labels-block" class="labels-block" aria-label="Categoría y etiquetas">
   <div class="row labels-chips">
     {% if lb and lb.category %}<a class="chip chip-cat" href="/categoria/{{ lb.category_slug }}">{{ lb.category }}</a>{% endif %}
@@ -12,23 +16,22 @@
   </div>
   <form id="labels-form" class="labels-form" method="post" action="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas"
         hx-post="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas" hx-target="#labels-block" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"
-        hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }"
         {% if not editing %}hidden{% endif %}>
-    {% if error %}<div class="callout callout-error" role="alert">{{ error }}</div>{% endif %}
+    {% if error %}<div class="callout callout-error" id="lbl-error" role="alert">{{ error }}</div>{% endif %}
     {% if lb and lb.reason %}<p class="labels-reason"><strong>Motivo de la clasificación:</strong> {{ lb.reason }}</p>{% endif %}
     <div class="field">
       <label for="lbl-category">Categoría</label>
-      <input type="text" id="lbl-category" name="category" list="lbl-cats" value="{% if lb and lb.category %}{{ lb.category }}{% endif %}" placeholder="Elige una existente o escribe una nueva" autocomplete="off">
+      <input type="text" id="lbl-category" name="category" list="lbl-cats" value="{{ cur_cat }}" data-original="{{ orig_cat }}"{% if error %} aria-invalid="true" aria-describedby="lbl-error" autofocus{% endif %} placeholder="Elige una existente o escribe una nueva" autocomplete="off">
       <datalist id="lbl-cats">{% for c in all_categories %}<option value="{{ c }}"></option>{% endfor %}</datalist>
       <input type="hidden" name="new_category" value="">
     </div>
     <div class="field">
       <label for="lbl-tags">Etiquetas</label>
-      <input type="text" id="lbl-tags" name="tags" data-tag-input value="{% if lb %}{{ lb.tags|join(', ') }}{% endif %}" placeholder="separadas por comas" autocomplete="off">
+      <input type="text" id="lbl-tags" name="tags" data-tag-input value="{{ cur_tags }}" data-original="{{ orig_tags }}" placeholder="separadas por comas" autocomplete="off">
     </div>
     <div class="labels-form-actions">
       <button class="btn btn-primary" type="submit">Guardar</button>
-      <button class="btn" type="button" onclick="this.form.hidden=true">Cancelar</button>
+      <button class="btn" type="button" data-labels-cancel>Cancelar</button>
     </div>
   </form>
 </section>

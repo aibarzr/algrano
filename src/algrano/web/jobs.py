@@ -79,6 +79,8 @@ class Job:
 
     @property
     def status_label(self) -> str:
+        if self.cancel_requested and self.is_active:
+            return "Cancelando"
         return STATUS_LABELS.get(self.status, self.status)
 
 

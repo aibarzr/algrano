@@ -86,8 +86,34 @@
     });
     if (input.form) input.form.addEventListener("submit", flush, true);
 
+    function reset() {
+      tags = [];
+      seen = {};
+      entry.value = "";
+      add(input.value);
+    }
+    if (input.form) input.form.addEventListener("labels:reset", reset);
+
     add(input.value);
   }
+
+  // "Cancelar": restaura los valores guardados, limpia el error y oculta el formulario.
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-labels-cancel]");
+    if (!btn || !btn.form) return;
+    var form = btn.form;
+    form.querySelectorAll("[data-original]").forEach(function (el) {
+      el.value = el.dataset.original;
+    });
+    form.querySelectorAll("[aria-invalid]").forEach(function (el) {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
+    var err = form.querySelector(".callout-error");
+    if (err) err.remove();
+    form.dispatchEvent(new Event("labels:reset"));
+    form.hidden = true;
+  });
 
   function init(root) {
     (root || document).querySelectorAll("input[data-tag-input]").forEach(enhance);

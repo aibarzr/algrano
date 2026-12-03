@@ -3,8 +3,7 @@
 {% from "partials/icons.html" import icon %}
 {% set values = form if form is defined and form else (values if values is defined and values else {}) %}
 <form class="command-form" method="post" action="/trabajos" novalidate
-      hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*"
-      hx-on:htmx:before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; }">
+      hx-post="/trabajos" hx-disabled-elt="find button[type=submit]" hx-target="#command-error" hx-swap="innerHTML" hx-disinherit="*">
   <label for="url" class="command-label">URL del vídeo o canal de YouTube</label>
   <div class="command-bar">
     {{ icon("search", 20, "muted") }}
@@ -27,7 +26,7 @@
           <input type="text" id="lang" name="lang" value="{{ values.get('lang', '') }}" placeholder="por defecto: es, luego en">
         </div>
         <div class="field" id="limit-field" {% if not values.get('limit') %}hidden{% endif %}>
-          <label for="limit">Límite de vídeos recientes (solo canales)</label>
+          <label for="limit">Máximo de vídeos pendientes a procesar (solo canales)</label>
           <input type="number" id="limit" name="limit" min="1" value="{{ values.get('limit', '') }}" placeholder="todos">
         </div>
       </div>
