@@ -5,7 +5,7 @@
    Icons: {% from "partials/icons.html" import icon %}{{ icon("name", 16, "cls") }}
 
    CLASS INDEX
-   Layout   .wrap(1080) .wrap-read(840) .wrap-input(720) .grid-2 .row .stack .spread
+   Layout   .wrap(1080, único ancho de página) .measure-input(720) .read-card/.transcript-layout(2 col) .grid-2 .row .stack .spread
    Type     h1 h2 h3 .eyebrow .mono .muted .lead(central idea) .prose(68ch body) .num
    Buttons  .btn(ghost) .btn-primary .btn-sm .btn-icon  (a or button; [disabled])
    Input    .command-bar(+input,.detect) .field(label,input,select,textarea) .field-hint
@@ -94,9 +94,8 @@ a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
 .icon { flex: none; vertical-align: middle; }
 .wrap { max-width: 1080px; }
-.wrap-read { max-width: 840px; }
-.wrap-input { max-width: 720px; }
-main.wrap, main.wrap-read, main.wrap-input { margin-left: auto; margin-right: auto; }
+.measure-input { max-width: 720px; }
+main.wrap { margin-left: auto; margin-right: auto; }
 .topbar-inner.wrap { padding: 0 var(--space-6); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
@@ -496,8 +495,11 @@ main:focus { outline: none; }
 .ts-group { white-space: nowrap; display: inline-flex; gap: var(--space-1); vertical-align: baseline; }
 
 /* ---- página de vídeo: el mini reproductor no tapa la lectura ---- */
-@media (min-width: 640px) and (max-width: 1599px) {
-  body.has-mini-player main { width: auto; margin-left: auto; margin-right: calc(320px + var(--space-8)); }
+/* Por debajo de ~1800px el contenedor de 1080px centrado chocaría con el
+   reproductor: se reserva su columna a la derecha. Ancho explícito porque
+   #video-root usa container-type y un ancho automático lo colapsaría. */
+@media (min-width: 640px) and (max-width: 1799px) {
+  body.has-mini-player main { width: calc(100% - 320px - var(--space-8)); margin-left: auto; margin-right: calc(320px + var(--space-8)); }
   body.has-mini-player .mini-player { width: 320px; }
   body.has-mini-player .mini-player iframe, body.has-mini-player .mini-player .mini-frame { height: 180px; }
 }
@@ -526,6 +528,27 @@ main:focus { outline: none; }
 .meta-line .sep { color: var(--text-muted); }
 .read-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); font-size: 13px; }
 .read-nav a { color: var(--text-secondary); }
+/* Vista de lectura: el texto conserva su medida (68ch) y el ancho sobrante lo
+   ocupa una columna lateral fija (índice de la síntesis, herramientas de la
+   transcripción). Se activa por el ancho del contenedor, no del viewport, para
+   que también funcione con el mini reproductor abierto. */
+#video-root { container-type: inline-size; }
+@container (min-width: 760px) {
+  .read-card { display: grid; grid-template-columns: minmax(0, 1fr) 180px; grid-template-areas: "lead nav" "body nav"; column-gap: var(--space-12); }
+  .read-card > .lead { grid-area: lead; margin-bottom: 0; }
+  .read-card > .read-body { grid-area: body; }
+  .read-card > .read-nav { grid-area: nav; align-self: start; position: sticky; top: 88px; flex-direction: column; gap: var(--space-2); margin: 0; padding-left: var(--space-4); border-left: 1px solid var(--border-default); }
+  .transcript-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; column-gap: var(--space-12); }
+  .transcript-layout > .transcript { grid-column: 1; grid-row: 1; }
+  .transcript-tools { grid-column: 2; grid-row: 1; align-self: start; position: sticky; top: 88px; }
+  .transcript-tools .transcript-search { flex-wrap: wrap; max-width: none; }
+  .transcript-tools .transcript-search { gap: var(--space-2); }
+  .transcript-tools .transcript-search input { flex: 1 1 100%; }
+  .transcript-tools .transcript-search .num { flex: 1; min-width: 0; }
+  /* La columna de texto ronda los 76ch: se elimina el tope de 68ch para que no
+     quede un hueco entre el texto y el índice. */
+  .read-card .lead, .read-card .prose, .read-card .takeaways { max-width: none; }
+}
 .callout-actionable { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .regen-track { margin: 0 0 var(--space-3); font-size: 14px; }
 .regen-config { margin: 0 0 var(--space-4); }

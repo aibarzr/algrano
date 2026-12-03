@@ -81,8 +81,12 @@ The type system pairs a tight geometric sans-serif for display and brand element
 ### 4.1 Spatial Grid & Rhythm
 * **Base Unit:** `4px` (`0.25rem`). All margins, paddings, and gaps must be multiples of `4px` (`4, 8, 12, 16, 20, 24, 32, 48, 64`).
 * **Container Widths:**
-  * **Input / Command Bar:** Max-width `720px`, centered.
-  * **Synthesis Reading View:** Max-width `840px`, centered, optimized for single-column scanning.
+  * **Page (`.wrap`):** Max-width `1080px`, centered. Every page and the top bar share this single container, so content never shifts horizontally when navigating.
+  * **Use the width, keep the measure:** content fills the page container; long text never runs edge to edge. When text would leave space unused, the leftover width goes to a side column, never to a narrower page:
+    * **Synthesis Reading View:** text column (~76ch) plus a sticky section index on the right (`.read-card`); the transcript tab puts search and filter in a sticky right column (`.transcript-layout`). Both switch on container width (`@container`, ≥760px), so they also collapse when the mini player takes the right side; below that they stack in a single column.
+    * **Forms (Settings, New job):** full container width; fields sit in a 2-column grid.
+    * **Running text outside the reading view:** `68ch` (`.prose`, `.lead`, `.takeaways`).
+    * **Library hero:** the command bar stays centered at `720px` (`.measure-input`) as the landing focal point.
 * **Density:** Medium-high in toolbars and metadata headers (`8px–12px` gaps); generous in reading zones (`24px–32px` vertical rhythm between synthesized takeaways).
 
 ---
