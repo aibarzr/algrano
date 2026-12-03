@@ -139,3 +139,12 @@ def test_default_fetch_maps_errors(monkeypatch):
     monkeypatch.setattr(yt_dlp, "YoutubeDL", _FakeYDL)
     with pytest.raises(VideoError, match="boom"):
         youtube.default_fetch("https://example.com/x")
+
+
+def test_select_track_origin_preference():
+    meta = meta_from_info(info({"es": [fmt("es")]}, {"es": [fmt("es", extra="&kind=asr")]}))
+    assert select_track(meta, "es").key == "es-manual"
+    assert select_track(meta, "es", "auto").key == "es-auto"
+    assert select_track(meta, "es", "manual").key == "es-manual"
+    only_auto = meta_from_info(info(auto={"es": [fmt("es", extra="&kind=asr")]}))
+    assert select_track(only_auto, "es", "manual").key == "es-auto"  # cae en la otra

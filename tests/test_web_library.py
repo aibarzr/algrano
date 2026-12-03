@@ -565,7 +565,7 @@ def test_transcript_search_and_backlinks_markup(labeled):
     html = labeled.get("/c/demo/video-uno").text
     assert 'id="transcript-q"' in html and "Buscar en la transcripción" in html
     assert 'id="transcript-count"' in html and "/static/transcript.js" in html
-    assert html.count('class="seg-back"') == html.count('class="seg cited"')
+    assert html.count('class="seg-back"') == html.count('class="tblock cited"')
     assert 'class="badge badge-source"' not in html
 
 
@@ -732,3 +732,88 @@ def test_home_search_shows_total_reason_snippet_and_sorts(tmp_path):
     by_date = c.get("/?q=pasta&orden=fecha").text.split('id="results"')[1]
     assert by_date.index("Otro vídeo") < by_date.index("Pasta fresca")
     assert "&lt;b&gt;x&lt;/b&gt;" in c.get("/?q=musica").text
+
+
+def _talky(store, cdir, vid, title, texts, *, cited=(), start_step=2000):
+    slug = store.video_slug(cdir, vid, title)
+    url = f"https://www.youtube.com/watch?v={vid}"
+    meta = VideoMeta(vid, title, url, "UC1", "Demo", "20260102", 600, [Track("es", "auto", "u")])
+    store.save_video_meta(cdir, slug, meta)
+    tdir = store.track_dir(cdir, slug, Track("es", "auto", "u"))
+    segs = [Segment(i + 1, i * start_step, t) for i, t in enumerate(texts)]
+    write_json(transcript_path(tdir), Transcript(vid, title, url, "es", "auto", segs).to_dict())
+    pts = [Point(f"Punto {n}", [sid]) for n, sid in enumerate(cited)]
+    write_json(
+        summary_json_path(tdir),
+        Summary(central_idea="Idea", key_points=pts, examples=[], overview=pts[:1]).to_dict(),
+    )
+    write_atomic(store.visible_summary_path(cdir, slug), "# md")
+    return slug
+
+
+def test_transcript_blocks_group_segments_and_keep_anchors(client):
+    store = Store(client.app.state.output)
+    cdir = store.channel_dir("UC1", "Demo")
+    texts = [f"palabra{i} " * 3 + ("fin." if i % 5 == 4 else "") for i in range(60)]
+    slug = _talky(store, cdir, "dddddddddd1", "Hablado", texts, cited=(3, 4, 40))
+    detail = library.video_detail(store, "demo", slug)
+    blocks = detail["blocks"]
+    assert 1 < len(blocks) < 60 / 3
+    assert [s["id"] for b in blocks for s in b["segments"]] == list(range(1, 61))
+    cited_blocks = [b for b in blocks if b["cited"]]
+    assert {s["id"] for b in cited_blocks for s in b["segments"] if s["cited"]} == {3, 4, 40}
+    link = detail["key_points"][0]["links"][0]
+    assert link["cid"] == "cit-k0-0" and link["segment_id"] == 3
+    assert link["cid"] in cited_blocks[0]["cites"].split()
+    assert not detail["insufficient"]
+    html = client.get(f"/c/demo/{slug}").text
+    assert 'id="seg-3"' in html and 'id="seg-40"' in html
+    assert 'id="cit-k0-0"' in html and 'data-cid="cit-k0-0"' in html and 'class="chip-src"' in html
+    assert "Contenido verbal insuficiente" not in html
+    assert 'id="transcript-cited-only"' in html and "Solo pasajes citados" in html
+    assert 'id="transcript-prev"' in html and 'id="transcript-next"' in html
+
+
+def test_insufficient_verbal_content():
+    f = library.insufficient_verbal_content
+    assert f([])
+    assert f([Segment(1, 0, "hola mundo")])
+    assert f([Segment(i, i, "[Música]") for i in range(1, 200)])
+    assert f([Segment(i, i, "[Music]" if i % 2 else "♪ ♪") for i in range(1, 200)])
+    assert not f([Segment(i, i, "una dos tres cuatro cinco") for i in range(1, 40)])
+
+
+def test_insufficient_notice_and_reading_order(client):
+    html = client.get("/c/demo/video-uno").text  # transcripción de pocas palabras
+    assert 'id="insufficient-notice"' in html
+    assert "Contenido verbal insuficiente para resumir" in html and 'href="#transcripcion"' in html
+    assert (
+        html.index('class="lead"')
+        < html.index('id="sec-puntos"')
+        < html.index('id="sec-desarrollo"')
+        < html.index('id="sec-ejemplos"')
+    )
+    nav = html[html.index('class="read-nav"') :]
+    assert nav.index("Puntos clave") < nav.index("Desarrollo") < nav.index("Ejemplos")
+    assert nav.index("Ejemplos") < nav.index("Transcripción")
+    assert 'class="meta-line"' in html
+
+
+def test_legacy_banner_has_regenerate_and_unclassified_button(client):
+    html = client.get("/c/demo/video-legacy").text
+    banner = html[html.index("callout-actionable") :].split("</div>")[0]
+    assert "data-regen-open" in banner
+    assert 'action="/trabajos/reclasificar"' in html and "Clasificar</button>" in html
+    assert 'name="video" value="video-legacy"' in html
+
+
+def test_regen_dialog_shows_and_sends_track(client):
+    html = client.get("/c/demo/video-dos?pista=en-auto").text
+    dialog = html[html.index('id="regen-dialog"') :]
+    assert 'name="subtitle_kind" value="auto"' in dialog and 'name="lang" value="en"' in dialog
+    assert "Pista que se reutilizará" in dialog
+    cfg = dialog[dialog.index("regen-config") :]
+    assert "Configuración de ejecución" in cfg
+    assert cfg.index("<summary") < cfg.index("/harness-selector")
+    manual = client.get("/c/demo/video-dos?pista=es-manual").text
+    assert 'name="subtitle_kind" value="manual"' in manual
