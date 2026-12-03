@@ -2,4 +2,5 @@
 {% if progress.total %}
 <p class="job-progress-text mono"><b>{{ progress.done }}/{{ progress.total }}</b>{% if progress.failed %} · {{ progress.failed }} fallido{{ "s" if progress.failed != 1 else "" }}{% endif %}</p>
 <div class="progress" role="progressbar" aria-label="Progreso del canal" aria-valuemin="0" aria-valuemax="{{ progress.total }}" aria-valuenow="{{ progress.done }}"><span style="width: {{ (100 * progress.done / progress.total) | round(1) }}%"></span></div>
+{% if job.is_active and job.current_video %}<p class="job-current muted">Ahora: {{ job.current_video }}</p>{% endif %}
 {% endif %}

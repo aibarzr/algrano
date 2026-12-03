@@ -1,4 +1,12 @@
 {% from "partials/icons.html" import icon %}
+{% macro resubmit(label, lang=None, primary=False) %}
+<form method="post" action="{{ '/trabajos/reclasificar' if job.kind == 'relabel' else '/trabajos' }}" class="job-action-form">
+  {% for name, value in retry_fields if not (lang and name == "lang") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% if lang %}<input type="hidden" name="lang" value="{{ lang }}">{% endif %}
+  <button type="submit" class="btn{% if primary %} btn-primary{% endif %}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% set counts = job.result.get("counts") %}
 <div class="job-status-row">
   {% include "partials/status_badge.html" %}
   {% if job.is_active and job.cancel_requested %}
@@ -9,43 +17,64 @@
   </form>
   {% endif %}
 </div>
+{% if counts and not job.is_active %}
+{% set reviewed = counts.summarized + counts.no_subtitles + counts.failed %}
+<p class="job-outcome mono"><b>{{ reviewed }}</b> revisados
+  · <b>{{ counts.summarized }}</b> con síntesis
+  {%- if counts.no_subtitles %} · <b>{{ counts.no_subtitles }}</b> sin subtítulos{% endif %}
+  {%- if counts.failed %} · <b>{{ counts.failed }}</b> fallido{{ "s" if counts.failed != 1 else "" }}{% endif %}
+  {%- if counts.pending %} · <b>{{ counts.pending }}</b> pendiente{{ "s" if counts.pending != 1 else "" }}{% endif %}
+</p>
+{% endif %}
 {% if job.kind == "channel" %}
 <div id="job-progress" class="job-progress" aria-live="off"{% if job.is_active %} sse-swap="progress"{% endif %}>
   {% include "partials/job_progress.html" %}
 </div>
 {% endif %}
-{% if job.status == "stopped_by_provider" %}
+{% if job.status == "done" %}
+<div class="job-actions">
+  {% if summary_href %}<a class="btn btn-primary" href="{{ summary_href }}">Abrir síntesis</a>
+  {% elif channel_href %}<a class="btn btn-primary" href="{{ channel_href }}">Abrir canal</a>{% endif %}
+  {% if channel_href and counts and counts.failed %}<a class="btn" href="{{ channel_href }}?estado=failed">Ver {{ counts.failed }} fallido{{ "s" if counts.failed != 1 else "" }}</a>{% endif %}
+  {% if job.result.get("relabel_counts") and job.result.get("back_href") %}
+  {% set dest = "el vídeo" if job.params.video else ("el canal" if job.params.canal else "la biblioteca") %}
+  <a class="btn btn-primary" href="{{ job.result.back_href }}">Volver a {{ dest }}</a>
+  {% endif %}
+</div>
+{% if job.result.get("summary_path") and not summary_href %}<p class="muted mono">{{ job.result.summary_path }}</p>{% endif %}
+{% elif job.status == "stopped_by_provider" %}
 <div class="callout callout-warn">{{ icon("alert-triangle", 16) }}
   <strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).
-  {% if job.kind == "channel" %}Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.{% endif %}
+  {% if job.kind == "channel" %}Los vídeos ya resumidos se conservan; los restantes quedan pendientes.{% endif %}
   {% if job.result.error %}<br><span class="mono">{{ job.result.error }}</span>{% endif %}</div>
+<div class="job-actions">
+  {{ resubmit("Reanudar pendientes", primary=True) }}
+  <a class="btn" href="{{ switch_href }}">Cambiar de motor</a>
+  {% if channel_href %}<a class="btn" href="{{ channel_href }}">Abrir canal</a>{% endif %}
+</div>
 {% elif job.status == "failed" %}
 <div class="callout callout-error">{{ icon("alert-triangle", 16) }} {{ job.result.error }}</div>
+<div class="job-actions">
+  {% if alt_langs %}
+  {% for code in alt_langs %}{{ resubmit("Reintentar en " ~ code, lang=code, primary=loop.first) }}{% endfor %}
+  {% else %}
+  {{ resubmit("Reintentar", primary=True) }}
+  {% endif %}
+</div>
 {% elif job.status == "cancelled" %}
-<div class="callout">Trabajo cancelado.</div>
+<div class="callout">Trabajo cancelado. Los resúmenes completados se conservan{% if job.kind == "channel" %}; al reanudar solo se procesan los vídeos pendientes{% endif %}.</div>
+<div class="job-actions">{{ resubmit("Reanudar", primary=True) }}</div>
 {% endif %}
 {% if job.result.get("relabel_counts") %}
+{% set rc = job.result.relabel_counts %}
 <div class="card job-result">
   <div class="job-counts mono">
-    <span><b>{{ job.result.relabel_counts.clasificados }}</b> clasificados</span>
-    <span><b>{{ job.result.relabel_counts.omitidos }}</b> omitidos</span>
-    <span><b>{{ job.result.relabel_counts.manuales }}</b> manuales conservados</span>
-    <span><b>{{ job.result.relabel_counts.fallidos }}</b> fallidos</span>
+    <span><b>{{ rc.clasificados }}</b> clasificados</span>
+    <span><b>{{ rc.omitidos }}</b> omitidos</span>
+    <span><b>{{ rc.manuales }}</b> manuales conservados</span>
+    <span><b>{{ rc.fallidos }}</b> fallidos</span>
   </div>
-  {% if job.result.get("back_href") %}<a class="btn btn-primary" href="{{ job.result.back_href }}">Volver</a>{% endif %}
-</div>
-{% elif summary_href or channel_href or job.result.get("counts") or job.result.get("summary_path") %}
-<div class="card job-result">
-  {% if job.result.get("counts") %}
-  <div class="job-counts mono">
-    <span><b>{{ job.result.counts.summarized }}</b> resumidos</span>
-    <span><b>{{ job.result.counts.no_subtitles }}</b> sin subtítulos</span>
-    <span><b>{{ job.result.counts.failed }}</b> fallidos</span>
-    <span><b>{{ job.result.counts.pending }}</b> pendientes</span>
-  </div>
-  {% endif %}
-  {% if summary_href %}<a class="btn btn-primary" href="{{ summary_href }}">Abrir síntesis</a>
-  {% elif channel_href %}<a class="btn btn-primary" href="{{ channel_href }}">Abrir canal</a>
-  {% elif job.result.get("summary_path") %}<p class="muted mono">{{ job.result.summary_path }}</p>{% endif %}
+  {% if rc.omitidos %}<p class="muted job-note">{{ rc.omitidos }} omitidos: ya tenían etiquetas y este trabajo solo clasifica los pendientes.</p>{% endif %}
+  {% if rc.manuales %}<p class="muted job-note">{{ rc.manuales }} con etiquetas editadas a mano se conservan.</p>{% endif %}
 </div>
 {% endif %}

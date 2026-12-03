@@ -1,23 +1,36 @@
+{% macro rows(items) %}
+<ul class="job-rows">
+  {% for job in items %}
+  <li class="job-row">
+    <div class="job-row-main">
+      <a class="job-row-title" href="/trabajos/{{ job.id }}">{{ (titles or {}).get(job.id) or job.params.url }}</a>
+      {% include "partials/status_badge.html" %}
+    </div>
+    <div class="job-row-sub muted">
+      <span>{% if job.kind == "channel" %}Canal{% elif job.kind == "relabel" %}Etiquetas{% else %}Vídeo{% endif %}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime="{{ job.created.isoformat() }}" title="{{ job.created.strftime('%d/%m/%Y %H:%M:%S') }}">{{ job.created | hace }}</time>
+      {% if job.kind == "channel" and job.progress.total %}
+      <span aria-hidden="true">·</span><span class="mono">{{ job.progress.done }}/{{ job.progress.total }}{% if job.progress.failed %} · {{ job.progress.failed }} fallido{{ "s" if job.progress.failed != 1 else "" }}{% endif %}</span>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
 <div id="jobs-table" {% if jobs | selectattr("is_active") | list %}hx-get="/trabajos/tabla" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
 {% if jobs %}
-<div class="table-wrap">
-<table class="jobs-list">
-  <thead><tr><th>ID</th><th>Tipo</th><th>Objetivo</th><th>Motor</th><th>Creado</th><th>Estado</th></tr></thead>
-  <tbody>
-  {% for job in jobs %}
-    <tr>
-      <td><a class="mono" href="/trabajos/{{ job.id }}">{{ job.id }}</a></td>
-      <td>{% if job.kind == "channel" %}<span class="badge badge-channel">CANAL</span>{% elif job.kind == "relabel" %}<span class="badge">ETIQUETAS</span>{% else %}<span class="badge badge-source">VÍDEO</span>{% endif %}</td>
-      {% set title = (titles or {}).get(job.id) %}
-      <td class="job-target{% if title %} has-title{% endif %}" title="{{ job.params.url }}">{{ title or job.params.url }}</td>
-      <td class="mono">{{ job.harness }}</td>
-      <td class="mono job-when"><time datetime="{{ job.created.isoformat() }}" title="{{ job.created.strftime('%d/%m/%Y %H:%M:%S') }}">{{ job.created | hace }}</time></td>
-      <td>{% include "partials/status_badge.html" %}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
+{% set active_jobs = jobs | selectattr("is_active") | list %}
+{% set past_jobs = jobs | rejectattr("is_active") | list %}
+{% if active_jobs %}
+<h2 class="jobs-section">Activos</h2>
+{{ rows(active_jobs) }}
+{% endif %}
+{% if past_jobs %}
+<h2 class="jobs-section">Historial</h2>
+<p class="muted jobs-scope">Historial de esta sesión: se guarda en memoria y se pierde al reiniciar el servidor. Las síntesis guardadas siguen en la biblioteca.</p>
+{{ rows(past_jobs) }}
+{% endif %}
 {% else %}
 <div class="card jobs-empty">
   <p>No hay trabajos en esta sesión.</p>

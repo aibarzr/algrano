@@ -17,7 +17,7 @@ from algrano.cli import resolve_settings
 from algrano.harnesses import get_harness
 from algrano.models import AlgranoError, ConfigError, ProviderUnavailableError
 from algrano.storage import Store
-from algrano.urls import classify_url
+from algrano.urls import classify_url, parse_channel_url, parse_video_url
 from algrano.youtube import YouTube
 
 ACTIVE = ("queued", "running")
@@ -51,6 +51,43 @@ def update_progress(progress: dict[str, int], line: str) -> bool:
     return progress != before
 
 
+def current_title(line: str) -> str | None:
+    """Título del vídeo en curso a partir de una línea `[n/total] título`."""
+    match = _POSITION_RE.match(line)
+    return line[match.end() :].strip() or None if match else None
+
+
+_AVAILABLE_RE = re.compile(r"Idiomas disponibles: ([^.]+)\.")
+
+
+def available_langs(error: str | None) -> list[str]:
+    """Idiomas alternativos citados en el error "No hay subtítulos compatibles (...)"."""
+    match = _AVAILABLE_RE.search(error or "")
+    if not match:
+        return []
+    return [lang.strip() for lang in match.group(1).split(",") if lang.strip()]
+
+
+def fallback_title(kind: str, params: dict[str, Any]) -> str:
+    """Nombre legible cuando el vídeo o canal aún no está en la biblioteca."""
+    url = str(params.get("url") or "")
+    if kind == "relabel":
+        scope = params.get("scope")
+        if scope == "library":
+            return "Reclasificar la biblioteca"
+        return f"Reclasificar {params.get('video') or params.get('canal') or url}"
+    if kind == "video":
+        try:
+            return f"Vídeo de YouTube ({parse_video_url(url).video_id})"
+        except AlgranoError:
+            return "Vídeo de YouTube"
+    try:
+        ref = parse_channel_url(url)
+        return f"Canal de YouTube (@{ref.handle})" if ref.handle else "Canal de YouTube"
+    except AlgranoError:
+        return "Canal de YouTube"
+
+
 def _now() -> datetime:
     return datetime.now().astimezone()
 
@@ -72,6 +109,7 @@ class Job:
     cancel_requested: bool = False
     progress: dict[str, int] = field(default_factory=lambda: {"done": 0, "total": 0, "failed": 0})
     settings: Any = None
+    current_video: str | None = None
 
     @property
     def is_active(self) -> bool:
@@ -299,6 +337,9 @@ class JobManager:
                 job.lines.append(message)
                 if job.kind == "channel":
                     update_progress(job.progress, message)
+                    title = current_title(message)
+                    if title:
+                        job.current_video = title
 
         p = job.params
         try:

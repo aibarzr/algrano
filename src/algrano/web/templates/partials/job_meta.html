@@ -1,4 +1,6 @@
 <dl id="job-meta" class="job-meta mono"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div><dt>id</dt><dd>{{ job.id }}</dd></div>
+  <div class="job-meta-wide"><dt>{{ "destino" if job.kind == "relabel" else "url" }}</dt><dd>{{ job.params.url }}</dd></div>
   <div><dt>motor</dt><dd>{{ harness_label }}</dd></div>
   <div><dt>modelo</dt><dd>{{ job.model or "por defecto" }}</dd></div>
   <div><dt>razonamiento</dt><dd>{{ job.reasoning_effort or "por defecto" }}</dd></div>
