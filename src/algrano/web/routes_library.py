@@ -189,7 +189,12 @@ def tag_page(request: Request, tag: str):
 
 @router.get("/c/{canal}")
 def channel_page(
-    request: Request, canal: str, estado: str = "", orden: str = "", pagina: str = "1"
+    request: Request,
+    canal: str,
+    estado: str = "",
+    orden: str = "",
+    pagina: str = "1",
+    q: str = "",
 ):
     store = _store(request)
     data = library.channel_videos(store, canal)
@@ -200,6 +205,12 @@ def channel_page(
         videos = [v for v in videos if v["status"] == estado]
     else:
         estado = ""
+    # Lote del filtro de estado: todos los vídeos mostrados por estado (no solo la página).
+    batch_ids = [v["video_id"] for v in videos] if estado and estado != "summarized" else []
+    q = q.strip()
+    if q:
+        needle = library._norm(q)
+        videos = [v for v in videos if needle in library._norm(v["title"])]
     orden = _orden(orden)
     videos = library.sort_rows(videos, orden, summarized_first=True)
     videos, pager = _paged(request, videos, pagina)
@@ -213,6 +224,11 @@ def channel_page(
             "pager": pager,
             "videos": videos,
             "estado": estado,
+            "q": q,
+            "batch_ids": ",".join(batch_ids),
+            "batch_count": len(batch_ids),
+            "to_process": data["total"] - data["counts"]["summarized"],
+            "pivot_videos": library.pivot_videos(store, canal, data["videos"]),
             "profile": profile,
             "dominant_slug": library.category_slug(profile.dominant)
             if profile and profile.dominant

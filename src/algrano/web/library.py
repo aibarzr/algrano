@@ -169,6 +169,56 @@ def _fill_labels(store: Store, directory: Path, row: dict) -> None:
     row["tags_shown"] = row["tags"][:MAX_ROW_TAGS]
 
 
+LANG_NAMES = {
+    "es": "español", "en": "inglés", "fr": "francés", "de": "alemán", "it": "italiano",
+    "pt": "portugués", "ca": "catalán", "gl": "gallego", "eu": "euskera", "nl": "neerlandés",
+    "ru": "ruso", "ja": "japonés", "ko": "coreano", "zh": "chino", "ar": "árabe",
+    "hi": "hindi", "tr": "turco", "pl": "polaco", "sv": "sueco", "uk": "ucraniano",
+}  # fmt: skip
+
+
+def lang_name(code: str) -> str:
+    """Nombre legible de un código de idioma (`en`, `es-419`); el código si no se conoce."""
+    base = code.strip().lower().split("-")[0].split("_")[0]
+    name = LANG_NAMES.get(base)
+    if not name:
+        return code
+    region = code.strip()[len(base) :].lstrip("-_")
+    return f"{name} ({region})" if region else name
+
+
+_AVAILABLE_LANGS = re.compile(r"Idiomas disponibles:\s*([^.]+)")
+
+
+def available_langs(reason: str | None) -> list[dict[str, str]]:
+    """Idiomas alternativos citados en el motivo de un vídeo sin subtítulos compatibles."""
+    match = _AVAILABLE_LANGS.search(reason or "")
+    if not match:
+        return []
+    codes = [c.strip() for c in match.group(1).split(",") if c.strip()]
+    return [{"code": c, "name": lang_name(c)} for c in codes]
+
+
+def pivot_videos(store: Store, slug: str, videos: list[dict], limit: int = 3) -> list[dict]:
+    """Vídeos recientes que motivan el aviso de cambio de temática: [{title, href}]."""
+    profile = channel_profile(store, slug)
+    if not profile or not profile.pivot:
+        return []
+    by_slug = {v["slug"]: v for v in videos if v.get("slug")}
+    out = []
+    for entry in profile.recent[: labels_mod.PIVOT_WINDOW]:
+        if entry["channel_fit"] != "excepcion" or entry["category"] != profile.pivot["category"]:
+            continue
+        row = by_slug.get(entry["slug"])
+        out.append(
+            {
+                "title": row["title"] if row else entry["slug"],
+                "href": f"/c/{slug}/{entry['slug']}",
+            }
+        )
+    return out[:limit]
+
+
 def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
     """Canal con sus vídeos (catálogo + procesados sueltos), por fecha desc."""
     found = _find_channel(store, slug)
@@ -224,6 +274,8 @@ def channel_videos(store: Store, slug: str) -> dict[str, Any] | None:
             and row["status"] == "summarized"
             and store.video_dir(directory, row["slug"]).is_dir()
         )
+    for row in videos:
+        row["alt_langs"] = available_langs(row["reason"]) if row["status"] == "no_subtitles" else []
     counts = {s: 0 for s in STATUSES}
     for row in videos:
         counts[row["status"]] += 1

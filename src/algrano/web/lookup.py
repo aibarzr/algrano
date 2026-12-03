@@ -62,6 +62,7 @@ def find_channel_info(store: Store, url: str) -> dict[str, Any] | None:
         "href": f"/c/{directory.name}",
         "pending": counts.get("pending", 0),
         "total": data.get("total", 0),
+        "to_process": data.get("total", 0) - counts.get("summarized", 0),
     }
 
 
