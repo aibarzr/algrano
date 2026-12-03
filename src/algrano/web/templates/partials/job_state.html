@@ -17,7 +17,7 @@
 {% if job.status == "stopped_by_provider" %}
 <div class="callout callout-warn">{{ icon("alert-triangle", 16) }}
   <strong>{{ harness_label }} no está disponible</strong> (límite de uso o sesión).
-  Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.
+  {% if job.kind == "channel" %}Los vídeos restantes quedan pendientes; vuelve a lanzar el trabajo más tarde.{% endif %}
   {% if job.result.error %}<br><span class="mono">{{ job.result.error }}</span>{% endif %}</div>
 {% elif job.status == "failed" %}
 <div class="callout callout-error">{{ icon("alert-triangle", 16) }} {{ job.result.error }}</div>

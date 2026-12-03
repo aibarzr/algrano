@@ -4,7 +4,7 @@
 {% block content %}
 <section class="lib-hero">
   <div class="wrap-input lib-hero-inner">
-    <p class="eyebrow">SÍNTESIS MULTIMODAL</p>
+    <p class="eyebrow">Resúmenes de vídeos de YouTube con enlaces a cada momento</p>
     <h1>Condensa un vídeo o un canal</h1>
     {% include "partials/command_bar.html" %}
   </div>
@@ -19,7 +19,7 @@
     <div class="lib-recent-body">
       <div class="lib-row-main">
         <strong>{{ r.title }}</strong>
-        <span class="num">{{ r.channel_name }} · {{ r.date_label }}</span>
+        <span class="num">{{ r.channel_name }} · Resumido el {{ r.summarized_label }} · publicado el {{ r.date_label }}</span>
       </div>
       {% if r.central_idea %}<p class="lib-idea">{{ r.central_idea }}</p>{% endif %}
     </div>
@@ -36,10 +36,9 @@
     <div class="lib-row-main">
       <strong>{{ c.name }}</strong>
       <span class="num lib-counts">
-        {{ c.counts.summarized }} {{ 'resumido' if c.counts.summarized == 1 else 'resumidos' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'pendiente' if c.counts.pending == 1 else 'pendientes' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} sin subtítulos{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'fallido' if c.counts.failed == 1 else 'fallidos' }}{% endif %}
+        {% if c.total != c.counts.summarized %}{{ c.counts.summarized }} de {{ c.total }} {% else %}{{ c.counts.summarized }} {% endif %}{{ 'resumido' if c.counts.summarized == 1 else 'resumidos' }}{% if c.counts.pending %} · {{ c.counts.pending }} {{ 'pendiente' if c.counts.pending == 1 else 'pendientes' }}{% endif %}{% if c.counts.no_subtitles %} · {{ c.counts.no_subtitles }} sin subtítulos{% endif %}{% if c.counts.failed %} · {{ c.counts.failed }} {{ 'fallido' if c.counts.failed == 1 else 'fallidos' }}{% endif %}
       </span>
     </div>
-    <span class="num lib-ratio" title="{{ c.counts.summarized }} de {{ c.total }} resumidos"><span class="sr-only">{{ c.counts.summarized }} de {{ c.total }} resumidos</span><span aria-hidden="true">{{ c.counts.summarized }} / {{ c.total }}</span></span>
     <span class="date">{% if c.updated_at %}{{ c.updated_at|fecha }}{% endif %}</span>
   </a>
   {% endfor %}

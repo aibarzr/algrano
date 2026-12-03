@@ -6,7 +6,7 @@ import json
 import math
 import re
 import unicodedata
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +76,24 @@ def format_date(upload_date: str | None) -> str:
     return fecha(parse_date(upload_date))
 
 
+_LANG_NAMES = {
+    "es": "español",
+    "en": "inglés",
+    "pt": "portugués",
+    "fr": "francés",
+    "de": "alemán",
+    "it": "italiano",
+    "ca": "catalán",
+}
+
+
+def subtitle_label(lang: str, auto: bool) -> str:
+    """'Subtítulos automáticos en español'; el código de idioma si no está en la tabla."""
+    name = _LANG_NAMES.get(lang.split("-")[0].lower(), lang)
+    kind = "automáticos" if auto else "manuales"
+    return f"Subtítulos {kind} en {name}"
+
+
 def _sort_key(row: dict) -> tuple[int, int, str]:
     parsed = parse_date(row.get("upload_date"))
     if parsed is None:
@@ -83,7 +101,7 @@ def _sort_key(row: dict) -> tuple[int, int, str]:
     return (0, -parsed.toordinal(), row["title"].lower())
 
 
-ORDERS = ("fecha", "-fecha", "titulo")
+ORDERS = ("fecha", "-fecha", "titulo", "relevancia")
 PAGE_SIZE = 50
 
 
@@ -94,6 +112,8 @@ def sort_rows(rows: list[dict], orden: str = "", summarized_first: bool = False)
     """
     if orden == "titulo":
         return sorted(rows, key=lambda r: (_norm(r["title"]), r.get("video_id") or ""))
+    if orden == "relevancia":
+        return sorted(rows, key=lambda r: (r.get("rank", 9), _sort_key(r)))
     if orden == "-fecha":
 
         def key(row: dict) -> tuple[int, int, str]:
@@ -303,10 +323,17 @@ def video_detail(
         "duration_label": _short_duration(duration),
         "read_minutes": max(1, math.ceil(words / READ_WPM)),
         "tracks": [
-            {"key": k, "lang": k.rsplit("-", 1)[0], "auto": k.endswith("-auto")} for k in keys
+            {
+                "key": k,
+                "lang": k.rsplit("-", 1)[0],
+                "auto": k.endswith("-auto"),
+                "label": subtitle_label(k.rsplit("-", 1)[0], k.endswith("-auto")),
+            }
+            for k in keys
         ],
         "track": selected,
         "lang": transcript.lang,
+        "subtitle_label": subtitle_label(transcript.lang, transcript.origin == "auto"),
         "auto": transcript.origin == "auto",
         "legacy": not summary.overview,
         "central_idea": summary.central_idea,
@@ -350,6 +377,7 @@ def recent_summaries(store: Store, n: int = 8) -> list[dict[str, Any]]:
                 "title": info.get("title") or vslug,
                 "central_idea": summary.get("central_idea"),
                 "date_label": format_date(info.get("upload_date")),
+                "summarized_label": fecha(datetime.fromtimestamp(mtime)),
                 "mtime": mtime,
             }
         )
@@ -361,21 +389,128 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", "".join(c for c in decomposed if not unicodedata.combining(c)))
 
 
+def _fold(text: str) -> tuple[str, list[int]]:
+    """Texto sin mayúsculas ni diacríticos y, por cada carácter, su índice en el original."""
+    out: list[str] = []
+    index: list[int] = []
+    for i, ch in enumerate(text):
+        for c in unicodedata.normalize("NFKD", ch.casefold()):
+            if not unicodedata.combining(c):
+                out.append(c)
+                index.append(i)
+    return "".join(out), index
+
+
+def _find_all(text: str, needle: str) -> list[tuple[int, int]]:
+    """Rangos (inicio, fin) en `text` original de cada aparición de `needle` (ya normalizada)."""
+    folded, index = _fold(text)
+    spans = []
+    pos = folded.find(needle)
+    while pos != -1:
+        end = pos + len(needle)
+        spans.append((index[pos], index[end - 1] + 1))
+        pos = folded.find(needle, end)
+    return spans
+
+
+# Texto de síntesis por summary.json: {ruta: (mtime, texto)}; se invalida por mtime.
+_TEXT_CACHE: dict[str, tuple[float, str]] = {}
+SNIPPET_CHARS = 160
+# Orden de relevancia: menor = mejor.
+_RANK = {"título": 0, "etiqueta": 1, "categoría": 1, "canal": 2, "síntesis": 3}
+MATCH_ORDER = ("título", "canal", "categoría", "etiqueta", "síntesis")
+
+
+def synthesis_text(store: Store, channel_slug: str, video_slug: str) -> str:
+    """Texto de la síntesis (idea central, resumen, puntos, ejemplos) de la pista más reciente."""
+    found = _find_channel(store, channel_slug)
+    if found is None or not video_slug:
+        return ""
+    tracks = _tracks(store, found[0], video_slug)
+    if not tracks:
+        return ""
+    path = summary_json_path(store.video_dir(found[0], video_slug) / tracks[0][0])
+    cached = _TEXT_CACHE.get(str(path))
+    if cached and cached[0] == tracks[0][1]:
+        return cached[1]
+    data = _dict(_read(path))
+    parts = [str(data.get("central_idea") or "")]
+    for key in ("overview", "key_points", "examples"):
+        for point in data.get(key) or []:
+            parts.append(str(_dict(point).get("text") or ""))
+    text = re.sub(r"\s+", " ", " ".join(p for p in parts if p)).strip()
+    _TEXT_CACHE[str(path)] = (tracks[0][1], text)
+    return text
+
+
+def _snippet(text: str, spans: list[tuple[int, int]]) -> tuple[str, list[list[int]]]:
+    """Fragmento de ~SNIPPET_CHARS alrededor de la primera aparición, con offsets a resaltar."""
+    first = spans[0][0]
+    start = max(0, first - SNIPPET_CHARS // 3)
+    end = min(len(text), start + SNIPPET_CHARS)
+    start = max(0, min(start, end - SNIPPET_CHARS))
+    if start > 0 and (cut := text.find(" ", start, first)) != -1:
+        start = cut + 1
+    if end < len(text) and (cut := text.rfind(" ", max(first, end - 20), end)) != -1:
+        end = cut
+    prefix = "…" if start > 0 else ""
+    snippet = prefix + text[start:end] + ("…" if end < len(text) else "")
+    marks = [
+        [s - start + len(prefix), min(e, end) - start + len(prefix)]
+        for s, e in spans
+        if s >= start and s < end
+    ]
+    return snippet, marks
+
+
+def _match_row(row: dict, needle: str, text: str | None = None) -> dict | None:
+    """Fila anotada con match/snippet/rank si encaja con `needle` (ya normalizada)."""
+    fields = {
+        "título": [row["title"]],
+        "canal": [row.get("channel_name") or ""],
+        "categoría": [row.get("category") or ""],
+        "etiqueta": list(row.get("tags", [])),
+    }
+    match = [name for name, vals in fields.items() if any(needle in _norm(v) for v in vals)]
+    spans = _find_all(text, needle) if text else []
+    if spans:
+        match.append("síntesis")
+    if not match:
+        return None
+    match.sort(key=MATCH_ORDER.index)
+    out = {**row, "match": match, "rank": min(_RANK[m] for m in match)}
+    out["snippet"], out["snippet_marks"] = _snippet(text, spans) if spans else (None, [])
+    return out
+
+
 def matches(row: dict, q: str) -> bool:
-    """La fila encaja con la búsqueda si q aparece en título, categoría o alguna etiqueta."""
+    """La fila encaja con la búsqueda si q aparece en título, canal, categoría o etiqueta."""
+    needle = _norm(q.strip())
+    return bool(needle) and _match_row(row, needle) is not None
+
+
+def search_rows(store: Store, rows: list[dict], q: str) -> list[dict]:
+    """Filas que encajan con q (título, canal, categoría, etiquetas o síntesis), por relevancia.
+
+    Cada resultado añade: match (lista entre "título", "canal", "categoría", "etiqueta",
+    "síntesis"), rank (0 título, 1 etiqueta/categoría, 2 canal, 3 síntesis), snippet (texto
+    plano de la síntesis o None) y snippet_marks ([[inicio, fin], ...] dentro del snippet).
+    """
     needle = _norm(q.strip())
     if not needle:
-        return False
-    haystack = [row["title"], row.get("category") or "", *row.get("tags", [])]
-    return any(needle in _norm(text) for text in haystack)
+        return []
+    hits = []
+    for row in rows:
+        text = synthesis_text(store, row["channel_slug"], row["slug"]) if row.get("slug") else ""
+        hit = _match_row(row, needle, text)
+        if hit:
+            hits.append(hit)
+    hits.sort(key=lambda r: (r["rank"], _sort_key(r)))
+    return hits
 
 
 def search(store: Store, q: str, limit: int = 50) -> list[dict[str, Any]]:
-    if not q.strip():
-        return []
-    hits = [row for row in _all_rows(store) if matches(row, q)]
-    hits.sort(key=_sort_key)
-    return hits[:limit]
+    return search_rows(store, _all_rows(store), q)[:limit]
 
 
 def _all_rows(store: Store) -> list[dict[str, Any]]:
