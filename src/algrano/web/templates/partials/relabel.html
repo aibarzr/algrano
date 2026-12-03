@@ -1,6 +1,7 @@
 {% from "partials/icons.html" import icon %}
 {#- Formularios que encolan una reclasificación con IA (POST /trabajos/reclasificar). -#}
-{% macro relabel_buttons(canal=None, video=None, manual=False) -%}
+{#- scope (solo biblioteca): {"affected": n, "manual": n, "total": n, "engine": "Nombre"} para la confirmación. -#}
+{% macro relabel_buttons(canal=None, video=None, manual=False, scope=None) -%}
 <form method="post" action="/trabajos/reclasificar" class="row relabel-form">
   <span class="sr-only" role="status"></span>
   {% if canal %}<input type="hidden" name="canal" value="{{ canal }}">{% endif %}
@@ -12,8 +13,13 @@
       {{ icon("rotate-cw", 16) }} Reclasificar con IA</button>
   {% else %}
     <button class="btn btn-sm" type="submit" name="only_pending" value="1">{{ icon("tag", 16) }} Etiquetar síntesis sin clasificar</button>
+    {% if scope and not canal %}
+    <button class="btn btn-sm" type="submit"
+      data-confirm="Se reclasificarán {{ scope.affected }} síntesis con {{ scope.engine }}. Las {{ scope.manual }} con etiquetas editadas a mano se conservan. Se ejecuta como trabajo en segundo plano." data-confirm-title="Reclasificar todo" data-confirm-ok="Reclasificar todo">
+    {% else %}
     <button class="btn btn-sm" type="submit"
       data-confirm="Se volverán a clasificar todos los vídeos{{ ' del canal' if canal else ' de la biblioteca' }} con IA. Las ediciones manuales se conservan." data-confirm-title="Reclasificar todo" data-confirm-ok="Reclasificar todo">
+    {% endif %}
       {{ icon("rotate-cw", 16) }} Reclasificar todo</button>
   {% endif %}
 </form>

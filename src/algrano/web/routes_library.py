@@ -87,13 +87,46 @@ def _paged(request: Request, rows: list[dict], pagina: str, anchor: str = "") ->
     return shown, pager
 
 
-def _filters_ctx(store: Store, categoria: str, tag: str) -> dict:
+def _explorer_url(
+    q: str = "", categoria: str = "", tag: str = "", orden: str = "", pagina: str = ""
+) -> str:
+    """URL del explorador con el estado dado (los vacíos se omiten)."""
+    pairs = (("q", q), ("categoria", categoria), ("tag", tag), ("orden", orden), ("pagina", pagina))
+    params = [(k, v) for k, v in pairs if v]
+    return "/" + (f"?{urlencode(params)}" if params else "")
+
+
+def _filters_ctx(store: Store, q: str, categoria: str, tag: str, orden: str) -> dict:
+    """Catálogo y filtros activos; todos los enlaces se construyen desde el estado actual."""
+    q = q.strip()
+    slug = library.category_slug(categoria) if categoria.strip() else ""
+    tag = tag.strip().lstrip("#")
+    name = library.category_name(store, categoria) if slug else None
+    all_tags = library.list_tags(store)
+    known_tags = {library._tag_key(t["tag"]) for t in all_tags}
+
+    def url(**changes: str) -> str:
+        state = {"q": q, "categoria": slug, "tag": tag, "orden": orden, **changes}
+        return _explorer_url(**state)
+
     return {
-        "categories": library.list_categories(store),
-        "tags": library.list_tags(store, TAG_PANEL_LIMIT),
-        "categoria": library.category_slug(categoria) if categoria.strip() else "",
-        "categoria_name": library.category_name(store, categoria) if categoria.strip() else None,
-        "tag": tag.strip(),
+        "categories": [
+            {**c, "url": url(categoria=c["slug"])} for c in library.list_categories(store)
+        ],
+        "tags": [{**t, "url": url(tag=t["tag"])} for t in all_tags[:TAG_PANEL_LIMIT]],
+        "tag_total": len(all_tags),
+        "categoria": slug,
+        "categoria_name": name,
+        "tag": tag,
+        "unknown_categoria": bool(slug) and name is None,
+        "unknown_tag": bool(tag) and library._tag_key(tag) not in known_tags,
+        "urls": {
+            "no_categoria": url(categoria=""),
+            "no_tag": url(tag=""),
+            "no_q": url(q=""),
+            "no_filters": url(categoria="", tag=""),
+            "clear_all": _explorer_url(orden=""),
+        },
     }
 
 
@@ -108,60 +141,50 @@ def library_home(
 ):
     store = _store(request)
     orden = _orden(orden)
+    q = q.strip()
     filtered = bool(categoria.strip() or tag.strip())
     if filtered:
         results = library.videos_by(store, categoria, tag)
-        if q.strip():
+        if q:
             results = library.search_rows(store, results, q)
     else:
-        results = library.search(store, q, limit=10**6) if q.strip() else []
-    # Con búsqueda y sin orden explícito, por relevancia.
-    effective = orden or ("relevancia" if q.strip() else "")
-    results, pager = _paged(request, library.sort_rows(results, effective), pagina, "#explorar")
+        results = library.search(store, q, limit=10**6) if q else []
+    # Con búsqueda y sin orden explícito, por relevancia; sin búsqueda, "relevancia" no aplica.
+    if orden == "relevancia" and not q:
+        orden = ""
+    effective = orden or ("relevancia" if q else "")
+    results, pager = _paged(request, library.sort_rows(results, effective), pagina)
+    active = bool(q or filtered)
     ctx = {
         "pager": pager,
         "orden": orden,
-        "sort": _sort_ctx(request, orden, "#explorar"),
-        "channels": library.list_channels(store),
-        "recent": library.recent_summaries(store, 8),
+        "effective_orden": effective or "fecha",
+        "sort": _sort_ctx(request, effective),
+        "channels": [] if active else library.list_channels(store),
+        "recent": [] if active else library.recent_summaries(store, 8),
         "q": q,
         "filtered": filtered,
+        "active": active,
         "results": results,
-        **_filters_ctx(store, categoria, tag),
+        "show_status": any(r["status"] != "summarized" for r in results),
+        **_filters_ctx(store, q, categoria, tag, orden),
     }
     return _render(request, "library.html", ctx)
 
 
+def _redirect_to_explorer(request: Request, **filters: str):
+    keep = {k: request.query_params.get(k, "") for k in ("q", "orden", "pagina")}
+    return RedirectResponse(_explorer_url(**keep, **filters), status_code=307)
+
+
 @router.get("/categoria/{slug}")
 def category_page(request: Request, slug: str):
-    store = _store(request)
-    name = library.category_name(store, slug)
-    if name is None:
-        raise HTTPException(404, "Categoría no encontrada")
-    return _filter_page(request, categoria=slug, tag="", heading=name)
+    return _redirect_to_explorer(request, categoria=slug)
 
 
 @router.get("/t/{tag}")
 def tag_page(request: Request, tag: str):
-    return _filter_page(request, categoria="", tag=tag, heading=f"#{tag}")
-
-
-def _filter_page(request: Request, categoria: str, tag: str, heading: str):
-    store = _store(request)
-    orden = _orden(request.query_params.get("orden", ""))
-    results, pager = _paged(
-        request,
-        library.sort_rows(library.videos_by(store, categoria, tag), orden),
-        request.query_params.get("pagina", "1"),
-    )
-    ctx = {
-        "heading": heading,
-        "sort": _sort_ctx(request, orden),
-        "pager": pager,
-        "results": results,
-        **_filters_ctx(store, categoria, tag),
-    }
-    return _render(request, "filter.html", ctx)
+    return _redirect_to_explorer(request, tag=tag)
 
 
 @router.get("/c/{canal}")
