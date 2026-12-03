@@ -31,7 +31,7 @@
   </picture>
 </p>
 
-Pega una URL de vídeo o de canal y AlGrano descarga los subtítulos, genera una síntesis breve y un resumen desarrollado con tu CLI de IA, y clasifica el vídeo por categoría y etiquetas. Todo se guarda en Markdown en `output/` y se puede explorar desde la terminal o desde una interfaz web local. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
+Pega una URL de vídeo o de canal y AlGrano descarga los subtítulos y, con tu CLI de IA, genera una síntesis con la idea central, un resumen, los puntos clave y los ejemplos, todo enlazado a su momento del vídeo. Después clasifica el vídeo por categoría y etiquetas. Todo se guarda en Markdown en `output/` y se puede explorar desde la terminal o desde una interfaz web local. El diseño está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Requisitos
 
@@ -165,28 +165,42 @@ uv run algrano ui
 uv run algrano ui --output DIR --config RUTA --port 8765 --no-browser
 ```
 
-Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. Pantallas:
+Arranca la aplicación web `algrano.` en `http://127.0.0.1:8765` y la abre en el navegador (salvo con `--no-browser`). Sirve para explorar `output/` y lanzar trabajos sin usar la terminal. La cabecera tiene tres secciones: **Biblioteca**, **Trabajos** y **Ajustes**.
 
-- **Biblioteca** (inicio): una barra de comandos donde pegas la URL de un vídeo o de un canal, y debajo los canales con sus contadores por estado, un filtro por título y los resúmenes recientes. Un panel permite filtrar por categoría o etiqueta, y la búsqueda también encuentra etiquetas. Los botones «Clasificar pendientes» y «Reclasificar todo» lanzan la clasificación con IA de toda la biblioteca.
-- **Canal**: vídeos del catálogo, filtrables por estado, y acciones para procesar los nuevos (con límite) o reintentar los pendientes y fallidos. Muestra la categoría habitual del canal y, si la hay, el aviso de cambio de temática. También permite clasificar los vídeos pendientes del canal o reclasificarlos todos.
-- **Vídeo**: resumen a ancho de lectura. Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto. Una pestaña muestra la transcripción con los segmentos citados resaltados. Permite elegir pista y regenerar el resumen. La categoría y las etiquetas aparecen como chips editables, y «Reclasificar con IA» las genera de nuevo (si se editaron a mano, pide confirmación antes de sustituirlas).
-- **Trabajos**: cola de trabajos con el log en vivo y un botón para cancelar. Al terminar, enlace al resumen o contadores del canal. La reclasificación se lanza como un trabajo más, con sus contadores al terminar. La barra de comandos ofrece idioma, regenerar el resumen, volver a clasificar, límite (solo para canales) y harness, modelo y razonamiento en «Opciones».
-- **Ajustes**: editor de `algrano.toml`. Junto a cada campo aparecen el valor efectivo y su origen (TOML, `.env` o entorno).
+- **Biblioteca** (inicio):
+  - «Condensa un vídeo o un canal»: pega la URL y pulsa «Resumir». Mientras escribes, detecta si es un vídeo o un canal y avisa si ya está en la biblioteca. En «Opciones avanzadas» eliges el idioma de los subtítulos, el límite de vídeos recientes (solo canales), «Regenerar el resumen con la transcripción guardada», «Volver a clasificar (categoría y etiquetas)», y el motor, modelo, razonamiento y tiempo límite de esa ejecución.
+  - «Últimos resúmenes»: los 8 más recientes, con miniatura, canal, fecha e idea central.
+  - «Canales»: cada canal con sus contadores (resumidos, pendientes, sin subtítulos, fallidos) y la fecha de actualización.
+  - «Buscar vídeos»: busca por título, categoría o etiqueta, y el panel «Filtrar por categoría o etiqueta» filtra por ambas. Los resultados se pueden ordenar por título o fecha.
+- **Canal**: contadores del canal y enlace a YouTube. Muestra la temática habitual y, si lo detecta, el aviso de posible cambio de temática. «Clasificar pendientes» y «Reclasificar todo» clasifican con IA los vídeos del canal. «Procesar pendientes», con un límite opcional, procesa los vídeos nuevos y reintenta los pendientes y fallidos. La tabla de vídeos se filtra por estado y se ordena por título o fecha.
+- **Vídeo**: categoría y etiquetas como chips enlazados, duración, tiempo de lectura e idioma de la pista (con aviso si los subtítulos son automáticos). Tiene dos pestañas:
+  - «Síntesis»: idea central, «Resumen», «Puntos clave» y «Ejemplos». Al pulsar una marca de tiempo se abre un mini-reproductor fijo abajo a la derecha que salta a ese momento; los clics siguientes solo cambian de punto.
+  - «Transcripción»: los segmentos citados aparecen resaltados y llevan un enlace «Ver en la síntesis». Tiene buscador propio.
+
+  En «Más acciones» puedes regenerar el resumen (eligiendo motor, modelo y razonamiento), editar la categoría y las etiquetas a mano, reclasificarlas con IA (pide confirmación si se editaron a mano) y, si hay varias, cambiar de pista de subtítulos.
+- **Categoría** y **etiqueta**: al pulsar un chip se abre la lista de vídeos de esa categoría o etiqueta.
+- **Trabajos**: lista de los trabajos de la sesión con tipo (vídeo, canal o etiquetas), objetivo, motor, hora y estado. La cabecera indica cuántos hay en curso. La página de cada trabajo muestra los parámetros, el progreso, el registro en vivo y un botón para cancelar. Al terminar, ofrece «Abrir síntesis» o «Abrir canal» con los contadores, o los clasificados, omitidos, manuales conservados y fallidos si es una reclasificación.
+- **Ajustes**: editor de `algrano.toml`.
+  - Motor por defecto y tiempo límite global.
+  - Por cada motor: modelo, razonamiento, tiempo límite y ejecutable, con un aviso de si se encuentra el ejecutable.
+  - Junto a cada campo aparecen el valor efectivo y su origen.
+  - La tarjeta «Clasificación con IA» lanza «Clasificar pendientes» o «Reclasificar todo» sobre toda la biblioteca.
+  - La sección `[labels]` no se edita desde aquí.
 
 <p align="center">
   <img src="assets/screenshots/video-dark.png" alt="Página de un resumen con categoría, etiquetas y marcas de tiempo" width="860">
 </p>
 
-El conmutador de la cabecera alterna entre tema oscuro y claro; por defecto sigue el del sistema y la elección se guarda en el navegador. Las fuentes (Plus Jakarta Sans, Inter y JetBrains Mono) y los iconos se sirven desde el propio proyecto.
+El botón de tema de la cabecera alterna entre sistema, claro y oscuro. Por defecto sigue el del sistema, y la elección se guarda en el navegador. Las fuentes (Plus Jakarta Sans, Inter y JetBrains Mono) y los iconos se sirven desde el propio proyecto.
 
 Notas:
 
-- Solo escucha en `127.0.0.1` y rechaza las peticiones que llegan desde otros sitios web.
+- Solo escucha en `127.0.0.1`, y rechaza las peticiones que modifican datos si llegan desde otros sitios web.
 - Los trabajos se ejecutan uno a uno, en orden de llegada. El historial vive en memoria y se pierde al reiniciar, pero los resultados quedan en `output/`.
 - Cancelar detiene el trabajo entre etapas. La llamada al harness que esté en curso termina o agota su tiempo límite.
 - Al guardar Ajustes se reescribe `algrano.toml` sin sus comentarios y se crea una copia `algrano.toml.bak`.
 - Las variables de entorno y `.env` siguen teniendo prioridad sobre `algrano.toml`, también desde la interfaz.
-- Sin conexión, la interfaz funciona completa salvo el reproductor de YouTube, que la necesita.
+- Sin conexión, la interfaz funciona salvo las miniaturas de los vídeos y el reproductor de YouTube, que la necesitan.
 
 ## Desarrollo
 
