@@ -3,6 +3,13 @@
 {% from "partials/label_chips.html" import row_labels %}
 {% from "partials/relabel.html" import relabel_buttons %}
 {% from "partials/sort_th.html" import sort_th %}
+{% macro row_job(v, label, lang="") %}
+<form method="post" action="/trabajos" class="row-job">
+  <input type="hidden" name="url" value="{{ v.url }}">
+  {% if lang %}<input type="hidden" name="lang" value="{{ lang }}">{% endif %}
+  <button class="btn btn-sm" type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
 {% block title %}{{ channel.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow"><a href="/">BIBLIOTECA</a> / CANAL</p>
@@ -22,22 +29,39 @@
 </p>
 {% endif %}
 {% if profile and profile.pivot %}
-<div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/categoria/{{ pivot_slug }}">{{ profile.pivot.category }}</a>.</div>
+<div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/categoria/{{ pivot_slug }}">{{ profile.pivot.category }}</a>.
+  {% if pivot_videos %}<span class="pivot-videos">Vídeos que lo motivan:
+    {% for pv in pivot_videos %}<a href="{{ pv.href }}">{{ pv.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>{% endif %}
+</div>
 {% endif %}
 {% if channel.counts.summarized %}
 <div class="lib-relabel"><span class="eyebrow">CATEGORÍAS Y ETIQUETAS</span>{{ relabel_buttons(channel.slug) }}</div>
 {% endif %}
 
+{% set ops_block %}
 {% if channel.url %}
-<div class="lib-actions">
+{% set fewer = channel.total <= 3 %}
+<div class="lib-actions{% if fewer %} lib-actions-compact{% endif %}">
+  {% if fewer %}<details class="ops"><summary>Operaciones del canal {{ icon("chevron-down", 16) }}</summary>{% endif %}
+  {% set sing = {"failed": ("fallido", "fallidos"), "pending": ("pendiente", "pendientes"), "no_subtitles": ("sin subtítulos", "sin subtítulos")} %}
+  {% if batch_count %}
+  <form method="post" action="/trabajos" class="lib-actionbar lib-batch">
+    <input type="hidden" name="url" value="{{ channel.url }}">
+    <input type="hidden" name="video_ids" value="{{ batch_ids }}">
+    <div class="row">
+      <button class="btn btn-primary" type="submit">{{ "Reintentar" if estado != "pending" else "Procesar" }} {{ "este" if batch_count == 1 else "estos" }} {{ batch_count }} {{ sing[estado][0] if batch_count == 1 else sing[estado][1] }}</button>
+    </div>
+    <p class="field-hint">Se procesarán exactamente los {{ batch_count }} vídeos de este filtro, no el resto del canal.</p>
+  </form>
+  {% endif %}
   <form method="post" action="/trabajos" class="lib-actionbar">
     <input type="hidden" name="url" value="{{ channel.url }}">
     <div class="row">
       <label for="limit" class="sr-only">Máximo de vídeos pendientes a procesar</label>
       <input type="number" id="limit" name="limit" min="1" placeholder="Máx. pendientes: todos" aria-label="Máximo de vídeos pendientes a procesar" class="lib-limit">
-      <button class="btn btn-primary" type="submit">Procesar pendientes</button>
+      <button class="btn{% if not batch_count %} btn-primary{% endif %}" type="submit">Actualizar canal</button>
     </div>
-    <p class="field-hint">Procesa los vídeos nuevos y reintenta los pendientes y fallidos.</p>
+    <p class="field-hint">{% if to_process %}Se procesarán hasta {{ to_process }} {{ "vídeo pendiente" if to_process == 1 else "vídeos pendientes" }} de {{ channel.total }} (o el máximo indicado), además de los vídeos nuevos del canal.{% else %}No hay vídeos pendientes de {{ channel.total }}; se buscarán vídeos nuevos en el canal.{% endif %}</p>
     <details class="options">
       <summary>Opciones avanzadas {{ icon("chevron-down", 16) }}</summary>
       <div class="options-body">
@@ -45,8 +69,11 @@
       </div>
     </details>
   </form>
+  {% if fewer %}</details>{% endif %}
 </div>
 {% endif %}
+{% endset %}
+{% if channel.total > 3 %}{{ ops_block }}{% endif %}
 
 <nav class="chips" aria-label="Filtrar por estado">
   <a class="chip{% if not estado %} active{% endif %}" href="/c/{{ channel.slug }}{% if sort.orden %}?orden={{ sort.orden|urlencode }}{% endif %}"{% if not estado %} aria-current="true"{% endif %}>Todos ({{ channel.total }})</a>
@@ -55,22 +82,43 @@
   {% endif %}{% endfor %}
 </nav>
 
+<form method="get" action="/c/{{ channel.slug }}" class="lib-search catalog-search" role="search">
+  {% if estado %}<input type="hidden" name="estado" value="{{ estado }}">{% endif %}
+  {% if sort.orden %}<input type="hidden" name="orden" value="{{ sort.orden }}">{% endif %}
+  <label for="q" class="sr-only">Buscar por título en este canal</label>
+  <input type="search" id="q" name="q" value="{{ q }}" placeholder="Buscar por título en este canal" autocomplete="off">
+  {% if q %}<a class="btn btn-sm" href="/c/{{ channel.slug }}{% if estado %}?estado={{ estado }}{% endif %}">Quitar búsqueda</a>{% endif %}
+</form>
+
 {% if videos %}
 <div class="table-wrap">
-<table class="lib-table">
+<table class="lib-table channel-table">
   <thead><tr>{{ sort_th("Vídeo", "titulo", sort) }}{{ sort_th("Fecha", "fecha", sort) }}<th scope="col">Estado</th></tr></thead>
   <tbody>
   {% for v in videos %}
     <tr>
       <td class="lib-title">
         {% if v.has_page %}<a href="/c/{{ channel.slug }}/{{ v.slug }}">{{ v.title }}</a>
-        {% else %}{{ v.title }}{% endif %}
+        {% else %}<span class="lib-title-text">{{ v.title }}</span>{% endif %}
         {{ row_labels(v) }}
         {% if v.central_idea %}<div class="lib-idea">{{ v.central_idea }}</div>{% endif %}
-        {% if v.reason %}<div class="field-hint">{{ v.reason }}</div>{% endif %}
       </td>
       <td class="date">{{ v.date_label }}</td>
-      <td><span class="badge badge-{{ v.status }}">{{ statuses[v.status] }}</span></td>
+      <td class="lib-state">
+        <span class="badge badge-{{ v.status }}">{{ statuses[v.status] }}</span>
+        {% if v.reason %}<span class="field-hint lib-reason">{{ v.reason }}</span>{% endif %}
+        {% if v.status != "summarized" %}
+        <div class="row-actions">
+          {% if v.status == "pending" %}{{ row_job(v, "Resumir") }}
+          {% elif v.status == "failed" %}{{ row_job(v, "Reintentar") }}
+          {% elif v.status == "no_subtitles" %}
+            {% if v.alt_langs %}{{ row_job(v, "Resumir en " ~ v.alt_langs[0].name, v.alt_langs[0].code) }}
+            {% else %}{{ row_job(v, "Reintentar") }}{% endif %}
+          {% endif %}
+          <a class="row-link" href="{{ v.url }}" rel="noopener" target="_blank">Ver en YouTube {{ icon("external-link", 12) }}</a>
+        </div>
+        {% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody>
@@ -78,6 +126,7 @@
 </div>
 {% include "partials/pager.html" %}
 {% else %}
-<p class="muted">No hay vídeos con este filtro.</p>
+<p class="muted">{% if q %}Ningún vídeo coincide con «{{ q }}».{% else %}No hay vídeos con este filtro.{% endif %}</p>
 {% endif %}
+{% if channel.total <= 3 %}{{ ops_block }}{% endif %}
 {% endblock %}

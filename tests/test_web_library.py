@@ -155,7 +155,7 @@ def test_channel_sorted_unknown_last(client):
     order = [table.index(t) for t in ("Video Dos", "Fallido", "Sin subs", "Video Uno", "Pendiente")]
     assert order == sorted(order)
     assert table.index("Suelto") < table.index("Pendiente")
-    assert "Procesar pendientes" in html and "Reintentar pendientes y fallidos" not in html
+    assert "Actualizar canal" in html and "Reintentar pendientes y fallidos" not in html
     assert CHANNEL_URL in html and "/harness-selector" in html
     assert "boom &lt;script&gt;" in html
 
@@ -336,22 +336,94 @@ def test_video_detail_labels(labeled):
 
 def test_home_filters(labeled):
     html = labeled.get("/?categoria=cocina").text
-    results = html.split("Resultados")[1].split("lib-list")[0]
+    results = html.split('id="results"')[1].split("</table>")[0]
     assert "/c/demo/video-legacy" in results and "/c/demo/video-uno" not in results
-    assert "Quitar filtros" in html and 'href="/t/pasta"' in html
+    assert 'aria-label="Quitar filtro categoría Cocina"' in html
+    assert 'href="/?tag=pasta"' in html or "/?categoria=cocina&amp;tag=pasta" in html
     html = labeled.get("/?tag=python&q=dos").text
-    results = html.split("Resultados")[1].split("lib-list")[0]
+    results = html.split('id="results"')[1].split("</table>")[0]
     assert "video-dos" in results and "video-uno" not in results
     assert "/?categoria=tecnologia" in labeled.get("/").text
 
 
-def test_filter_pages(labeled):
+def test_filter_pages_redirect_to_explorer(labeled):
+    r = labeled.get("/categoria/tecnologia?orden=titulo", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/?categoria=tecnologia&orden=titulo"
+    r = labeled.get("/t/pasta", follow_redirects=False)
+    assert r.headers["location"] == "/?tag=pasta"
     html = labeled.get("/categoria/tecnologia").text
-    assert "Tecnología" in html and "/c/demo/video-uno" in html
-    assert labeled.get("/categoria/inexistente").status_code == 404
+    assert "/c/demo/video-uno" in html and "2 resultados" in html
     html = labeled.get("/t/pasta").text
     assert "#pasta" in html and "/c/demo/video-legacy" in html
-    assert "No hay vídeos" in labeled.get("/t/nada").text
+
+
+def test_unknown_category_and_tag_show_notice(labeled):
+    html = labeled.get("/categoria/inexistente")
+    assert html.status_code == 200
+    html = html.text
+    assert "La categoría «inexistente» no existe" in html and 'href="/"' in html
+    assert "Sin resultados" not in html
+    html = labeled.get("/t/nada").text
+    assert "La etiqueta «nada» no existe" in html and "0 resultados" in html
+    html = labeled.get("/?tag=nada&q=video").text
+    assert 'href="/?q=video"' in html
+    assert "Quitar este filtro" in html
+
+
+def test_active_filters_chips_remove_links_keep_query(labeled):
+    html = labeled.get("/?q=dos&categoria=tecnologia&tag=python&orden=titulo").text
+    assert 'aria-label="Quitar filtro categoría Tecnología"' in html
+    assert 'aria-label="Quitar filtro etiqueta #python"' in html
+    assert 'href="/?q=dos&amp;tag=python&amp;orden=titulo"' in html  # sin categoría, conserva q y orden
+    assert "Quitar todos" in html
+    one = labeled.get("/?categoria=tecnologia").text
+    assert "Quitar todos" not in one
+
+
+def test_catalog_links_keep_query_and_sit_after_results_when_filtered(labeled):
+    html = labeled.get("/?q=video").text
+    assert "categoria=tecnologia&amp;q=video" in html or "q=video&amp;categoria=tecnologia" in html
+    assert "en toda la biblioteca" in html
+    filtered = labeled.get("/?categoria=tecnologia").text
+    assert filtered.index('id="results"') < filtered.index("Filtrar por categoría o etiqueta")
+    assert "<details class=\"card label-panel\" open>" not in filtered
+
+
+def test_home_hides_recent_and_channels_when_active(labeled):
+    home = labeled.get("/").text
+    assert "Últimos resúmenes" in home and "Canales" in home
+    assert home.index('id="lib-q"') < home.index("Últimos resúmenes")
+    for url in ("/?q=video", "/?categoria=tecnologia"):
+        html = labeled.get(url).text
+        assert "Últimos resúmenes" not in html and 'lib-section-title">Canales' not in html
+
+
+def test_live_search_pushes_url_and_sort_select(labeled):
+    html = labeled.get("/?q=video").text
+    assert 'hx-push-url="true"' in html
+    assert 'id="lib-orden"' in html and 'value="relevancia" selected' in html
+    assert ">Más recientes<" in html and ">Más antiguos<" in html and ">Título<" in html
+    no_q = labeled.get("/?categoria=tecnologia").text
+    assert 'value="relevancia"' not in no_q and 'value="fecha" selected' in no_q
+    # sin JS: el formulario es un GET plano
+    assert 'role="search" action="/" method="get"' in html
+
+
+def test_empty_state_with_filters(labeled):
+    html = labeled.get("/?q=zzzz&categoria=tecnologia&tag=python").text
+    assert "Sin resultados para «zzzz» con estos filtros" in html
+    assert "Quitar categoría Tecnología" in html and "Quitar etiqueta #python" in html
+    assert 'href="/?q=zzzz"' in html and "Buscar en toda la biblioteca" in html
+    plain = labeled.get("/?q=zzzz").text
+    assert "Sin resultados para «zzzz»." in plain and "Buscar en toda la biblioteca" not in plain
+
+
+def test_status_column_only_when_not_summarized(labeled):
+    html = labeled.get("/?q=video").text
+    has_col = 'class="lib-col-status"' in html
+    shown = [r for r in library.search(Store(labeled.app.state.output), "video")]
+    assert has_col == any(r["status"] != "summarized" for r in shown)
+    assert 'class="lib-rowmeta' in html
 
 
 def test_video_page_chips_and_form(labeled):
@@ -500,12 +572,12 @@ def test_channel_sorting(tmp_path):
     assert "orden=" not in c.get("/c/big?orden=zzz").text.split("<table")[1].split("</thead>")[1]
 
 
-def test_filter_page_sorting(labeled):
-    html = labeled.get("/categoria/tecnologia?orden=titulo").text
+def test_filter_sorting_in_explorer(labeled):
+    html = labeled.get("/?categoria=tecnologia&orden=titulo").text
     assert 'aria-sort="ascending"' in html
     table = html.split("<table")[1]
     assert table.index("Video Dos") < table.index("Video Uno")
-    assert "/categoria/tecnologia?orden=titulo" in html
+    assert "categoria=tecnologia" in html and "orden=fecha" in html
 
 
 def test_search_matches_title_category_and_tags_in_both_paths(labeled):
@@ -531,11 +603,11 @@ def test_home_search_label_and_placeholder(client):
 def test_home_order_and_filters_panel(labeled):
     html = labeled.get("/").text
     pos = [html.index(s) for s in ("Condensa un vídeo", "Últimos resúmenes", "<h2 class=\"lib-section-title\">Canales", "Filtrar por categoría o etiqueta")]
-    assert pos == sorted(pos)
+    assert pos[0] < pos[2]
     assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
     assert "CLASIFICACIÓN CON IA" not in html and "Etiquetar síntesis sin clasificar" not in html
     active = labeled.get("/?categoria=tecnologia").text
-    assert "<details class=\"card label-panel\" open>" in active and "1 activo" in active
+    assert "<details class=\"card label-panel\">" in active and "1 activo" in active
 
 
 def test_recent_has_thumbnail(client):
@@ -587,18 +659,16 @@ def _big_labeled(tmp_path, n=120):
     return TestClient(create_app(root))
 
 
-def test_category_and_tag_pages_paginate(tmp_path, monkeypatch):
+def test_category_and_tag_filters_paginate(tmp_path, monkeypatch):
     c = _big_labeled(tmp_path)
-    monkeypatch.setattr(
-        library, "list_categories", lambda store: [{"name": "Redes", "slug": "redes", "count": 120}]
-    )
-    for path in ("/categoria/redes", "/t/wifi"):
+    for path in ("/?categoria=redes", "/?tag=wifi"):
         p1 = c.get(path).text
-        assert p1.count("<tr>") == 51 and "Página 1 de 3" in p1 and "120 VÍDEOS" in p1
-        p3 = c.get(f"{path}?pagina=3&orden=titulo").text
+        assert p1.count("<tr>") == 51 and "Página 1 de 3" in p1 and "120 resultados" in p1
+        assert 'class="pager pager-top"' in p1
+        p3 = c.get(f"{path}&pagina=3&orden=titulo").text
         assert p3.count("<tr>") == 21 and "Página 3 de 3" in p3 and "101–120 de 120" in p3
         assert "orden=titulo" in p3 and 'rel="next"' not in p3
-        assert f'href="{path}?orden=titulo"' in c.get(f"{path}?pagina=2&orden=titulo").text
+        assert f'href="{path}&amp;orden=titulo"' in c.get(f"{path}&pagina=2&orden=titulo").text
 
 
 def test_home_results_paginate_and_keep_filters(tmp_path):
@@ -606,7 +676,6 @@ def test_home_results_paginate_and_keep_filters(tmp_path):
     html = c.get("/?categoria=redes&q=titulo&orden=titulo&pagina=2").text
     assert "Página 2 de 3" in html and html.count("<tr>") == 51
     assert "categoria=redes" in html and "q=titulo" in html and "pagina=3" in html
-    assert "#explorar" in html.split('rel="next"')[0].rsplit("<a", 1)[1]
     assert "Página 1 de 3" in c.get("/?q=titulo").text
 
 
@@ -624,7 +693,7 @@ def test_fecha_filter_formats_short_spanish_dates():
 def test_home_forms_have_visible_labels_and_status_lines(client):
     html = client.get("/").text
     assert '<label for="url" class="command-label">' in html
-    assert '<label for="lib-q" class="command-label">Buscar vídeos</label>' in html
+    assert '<label for="lib-q" class="command-label">Buscar en la biblioteca</label>' in html
     assert 'id="search-status"' in html and 'role="status"' in html
     assert 'id="command-error" class="command-error" aria-live="polite"' in html
 
@@ -817,3 +886,82 @@ def test_regen_dialog_shows_and_sends_track(client):
     assert cfg.index("<summary") < cfg.index("/harness-selector")
     manual = client.get("/c/demo/video-dos?pista=es-manual").text
     assert 'name="subtitle_kind" value="manual"' in manual
+
+def test_channel_row_actions_by_state(client, tmp_path):
+    from algrano.storage import read_json
+
+    cat = catalog_path(Store(tmp_path / "output").channel_dir("UC1", "Demo"))
+    data = read_json(cat)
+    data["videos"]["ggggggggggg"]["reason"] = (
+        "No hay subtítulos compatibles (es, en) para este vídeo. Idiomas disponibles: fr, de."
+    )
+    write_json(cat, data)
+    html = client.get("/c/demo").text
+    assert 'name="url" value="https://www.youtube.com/watch?v=eeeeeeeeeee"' in html
+    assert ">Reintentar</button>" in html
+    assert ">Resumir</button>" in html
+    assert "Resumir en francés" in html and 'name="lang" value="fr"' in html
+    assert html.count("Ver en YouTube") == 3  # solo filas sin resumen
+
+
+def test_channel_title_search(client):
+    html = client.get("/c/demo?q=sin+SUBS").text
+    table = html.split("<table")[1]
+    assert "Sin subs" in table and "Video Uno" not in table
+    assert "Ningún vídeo coincide" in client.get("/c/demo?q=zzz").text
+
+
+def test_channel_batch_button_acts_on_filter(client):
+    html = client.get("/c/demo?estado=failed").text
+    assert "Reintentar este 1 fallido" in html
+    assert 'name="video_ids" value="eeeeeeeeeee"' in html
+    assert "Actualizar canal" in html
+    assert "Se procesarán hasta 3 vídeos pendientes de 7" in html
+    assert 'name="video_ids"' not in client.get("/c/demo").text
+
+
+def test_channel_few_videos_puts_catalog_before_operations(tmp_path):
+    root = tmp_path / "output"
+    cdir = Store(root).channel_dir("UC2", "Chico")
+    write_json(
+        catalog_path(cdir),
+        {
+            "channel_url": "https://www.youtube.com/@chico",
+            "videos": {"zzzzzzzzzzz": {"title": "Unico", "status": "pending"}},
+        },
+    )
+    html = TestClient(create_app(root)).get("/c/chico").text
+    assert html.index("<table") < html.index("Actualizar canal")
+    assert 'class="ops"' in html
+
+
+def test_available_langs_and_names():
+    from algrano.web import library
+
+    assert library.available_langs("x. Idiomas disponibles: en, es-419.") == [
+        {"code": "en", "name": "inglés"},
+        {"code": "es-419", "name": "español (419)"},
+    ]
+    assert library.available_langs(None) == []
+
+
+def test_detect_states_and_invalid_url(client):
+    ok = client.get("/nuevo/detectar", params={"url": "https://www.youtube.com/@nuevo"}).text
+    assert "Procesar canal" in ok and "Se procesará todo el canal" in ok
+    known = client.get("/nuevo/detectar", params={"url": CHANNEL_URL}).text
+    assert "Actualizar canal" in known and "Se procesarán hasta 3 vídeos pendientes de 7" in known
+    video = client.get("/nuevo/detectar", params={"url": "https://youtu.be/zzzzzzzzzzz"}).text
+    assert "Resumir vídeo" in video
+    done = client.get(
+        "/nuevo/detectar", params={"url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"}
+    ).text
+    assert "Abrir síntesis" in done and 'href="/c/demo/' in done
+    bad = client.get("/nuevo/detectar", params={"url": "hola"}).text
+    assert "data-invalid" in bad and "Ejemplo:" in bad and "disabled" in bad
+
+
+def test_command_bar_groups_advanced_options(client):
+    html = client.get("/").text
+    assert "Configuración de ejecución" in html and "Alcance" in html
+    assert "El resumen se escribe siempre en español" in html
+    assert 'id="limit-error"' in html

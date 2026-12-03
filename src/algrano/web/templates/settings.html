@@ -1,10 +1,72 @@
 {% from "partials/icons.html" import icon %}
+{% from "partials/relabel.html" import relabel_buttons %}
 {% extends "base.html" %}
 {% block title %}Ajustes{% endblock %}
 {% block wrap_class %}wrap-read{% endblock %}
 {% block content %}
-{% macro effective(item) -%}
-<p class="field-hint">Efectivo: {% if item %}{{ item.value if item.value not in (none, "") else "—" }} · {{ item.origin }}{% else %}—{% endif %}</p>
+{#- Mensaje bajo el campo con error; el control lo referencia con aria-describedby. -#}
+{% macro ferr(name) -%}
+{% if field_errors.get(name) %}<p class="field-error" id="err-{{ name | replace('.', '-') }}">{{ field_errors[name] }}</p>{% endif %}
+{%- endmacro %}
+{% macro ainv(name) -%}
+{% if field_errors.get(name) %} aria-invalid="true" aria-describedby="err-{{ name | replace('.', '-') }}"{% endif %}
+{%- endmacro %}
+{#- Aviso solo en los campos que una variable de entorno o el .env sobrescriben. -#}
+{% macro override(name) -%}
+{% set ov = overrides.get(name) %}
+{% if ov %}
+<div class="override-note">
+  <span class="badge badge-override">{{ "Controlado por variable de entorno" if ov.kind == "env" else "Controlado por .env" }}</span>
+  <p class="field-hint">Mientras <code>{{ ov.var }}</code> esté definida, el valor guardado aquí no se usa (efectivo: {{ ov.value or "—" }}).</p>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro harness_card(name, h) -%}
+<section class="card{% if name == active_name %} card-active{% endif %}">
+  <div class="card-head">
+    <h3>{{ h.label }} <span class="muted">({{ name }})</span>{% if name == active_name %} <span class="badge badge-active">Motor activo</span>{% endif %}</h3>
+    {% if bin_found[name] %}
+    <span class="badge badge-summarized">Ejecutable encontrado (no comprueba la sesión ni la cuota)</span>
+    {% else %}
+    <span class="badge badge-failed">Ejecutable no encontrado</span>
+    {% endif %}
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <label for="{{ name }}-model">Modelo</label>
+      <input id="{{ name }}-model" name="{{ name }}.model" type="text"
+             value="{{ fields[name ~ '.model'] }}" placeholder="por defecto"{{ ainv(name ~ '.model') }}>
+      {{ ferr(name ~ '.model') }}
+      {{ override(name ~ '.model') }}
+    </div>
+    <div class="field">
+      <label for="{{ name }}-effort">Razonamiento</label>
+      <select id="{{ name }}-effort" name="{{ name }}.reasoning_effort"{{ ainv(name ~ '.reasoning_effort') }}>
+        <option value="">por defecto</option>
+        {% for effort in h.efforts %}
+        <option value="{{ effort }}" {% if fields[name ~ '.reasoning_effort'] == effort %}selected{% endif %}>{{ effort }}</option>
+        {% endfor %}
+      </select>
+      {{ ferr(name ~ '.reasoning_effort') }}
+      {{ override(name ~ '.reasoning_effort') }}
+    </div>
+    <div class="field">
+      <label for="{{ name }}-timeout">Tiempo límite (segundos)</label>
+      <input id="{{ name }}-timeout" name="{{ name }}.timeout" type="number" min="0" step="any"
+             value="{{ fields[name ~ '.timeout'] }}" placeholder="global"{{ ainv(name ~ '.timeout') }}>
+      {{ ferr(name ~ '.timeout') }}
+      {{ override(name ~ '.timeout') }}
+    </div>
+    <div class="field">
+      <label for="{{ name }}-bin">Ejecutable</label>
+      <input id="{{ name }}-bin" name="{{ name }}.bin" type="text"
+             value="{{ fields[name ~ '.bin'] }}" placeholder="{{ h.default_bin }}"{{ ainv(name ~ '.bin') }}>
+      {{ ferr(name ~ '.bin') }}
+      {{ override(name ~ '.bin') }}
+    </div>
+  </div>
+</section>
 {%- endmacro %}
 
 <header class="settings-head">
@@ -13,17 +75,27 @@
 </header>
 
 {% set fname = path.replace("\\", "/").rsplit("/", 1)[-1] %}
-{% if ok %}<div class="callout callout-ok" role="status">Configuración guardada en <code title="{{ path }}">{{ fname }}</code>. Copia anterior en <code title="{{ path }}.bak">{{ fname }}.bak</code>.</div>{% endif %}
+{% if ok %}
+<div class="callout callout-ok" role="status">
+  Guardado. El próximo trabajo usará: motor <b>{{ next_job.motor }}</b>, modelo <b>{{ next_job.modelo }}</b>.
+</div>
+{% if overridden_saved %}
+<div class="callout callout-warn" role="status">
+  Aviso: {{ overridden_saved | join(", ") }} {{ "sobrescribe" if overridden_saved | length == 1 else "sobrescriben" }} un valor guardado aquí; el próximo trabajo usará el de la variable de entorno.
+</div>
+{% endif %}
+{% endif %}
+{% if field_errors %}
+<div class="callout callout-error" role="alert">No se guardó. Corrige los campos marcados.</div>
+{% endif %}
 {% for msg in errors %}<div class="callout callout-error" role="alert">{{ msg }}</div>{% endfor %}
 {% if settings %}{% for w in settings.warnings %}<div class="callout callout-warn">{{ w }}</div>{% endfor %}{% endif %}
 
-<div class="callout callout-warn callout-row">
-  {{ icon("alert-triangle", 16) }}
-  <div>
-    <p>Guardar reescribe <code>{{ path }}</code> sin sus comentarios; antes se guarda una copia en <code>{{ path }}.bak</code>.</p>
-    <p>Las variables de entorno y el archivo <code>.env</code> tienen prioridad sobre este archivo: si una de ellas define un valor, es el efectivo aunque lo cambies aquí.</p>
-  </div>
-</div>
+<section class="card settings-library" aria-labelledby="library-title">
+  <h2 id="library-title">Gestión de la biblioteca</h2>
+  <p class="muted">Clasificación con IA de categorías y etiquetas: {{ relabel.total }} síntesis, de ellas {{ relabel.manual }} con edición manual. Para un solo canal, usa la página del canal.</p>
+  {{ relabel_buttons(scope=relabel) }}
+</section>
 
 <form method="post" action="/ajustes" class="settings-form">
   <section class="card">
@@ -31,76 +103,38 @@
     <div class="grid-2">
       <div class="field">
         <label for="harness">Motor por defecto</label>
-        <select id="harness" name="harness">
+        <select id="harness" name="harness"{{ ainv('harness') }}>
           <option value="" {% if not fields.harness %}selected{% endif %}>Por defecto ({{ default_harness }})</option>
           {% for name, h in harnesses.items() %}
           <option value="{{ name }}" {% if fields.harness == name %}selected{% endif %}>{{ h.label }} ({{ name }})</option>
           {% endfor %}
         </select>
-        {{ effective(view.harness if view else none) }}
+        {{ ferr('harness') }}
+        {{ override('harness') }}
       </div>
       <div class="field">
         <label for="timeout">Tiempo límite global (segundos)</label>
         <input id="timeout" name="timeout" type="number" min="0" step="any"
-               value="{{ fields.timeout }}" placeholder="{{ default_timeout }}">
-        {{ effective(view.timeout if view else none) }}
+               value="{{ fields.timeout }}" placeholder="{{ default_timeout }}"{{ ainv('timeout') }}>
+        {{ ferr('timeout') }}
+        {{ override('timeout') }}
       </div>
     </div>
   </section>
 
-  {% for name, h in harnesses.items() %}
-  <section class="card">
-    <div class="card-head">
-      <h3>{{ h.label }} <span class="muted">({{ name }})</span></h3>
-      {% if bin_found[name] %}
-      <span class="badge badge-summarized">Ejecutable encontrado</span>
-      {% else %}
-      <span class="badge badge-failed">Ejecutable no encontrado</span>
-      {% endif %}
-    </div>
-    <div class="grid-2">
-      <div class="field">
-        <label for="{{ name }}-model">Modelo</label>
-        <input id="{{ name }}-model" name="{{ name }}.model" type="text"
-               value="{{ fields[name ~ '.model'] }}" placeholder="por defecto">
-        {{ effective(view[name]['model'] if view else none) }}
-      </div>
-      <div class="field">
-        <label for="{{ name }}-effort">Razonamiento</label>
-        <select id="{{ name }}-effort" name="{{ name }}.reasoning_effort">
-          <option value="">por defecto</option>
-          {% for effort in h.efforts %}
-          <option value="{{ effort }}" {% if fields[name ~ '.reasoning_effort'] == effort %}selected{% endif %}>{{ effort }}</option>
-          {% endfor %}
-        </select>
-        {{ effective(view[name]['reasoning_effort'] if view else none) }}
-      </div>
-      <div class="field">
-        <label for="{{ name }}-timeout">Tiempo límite (segundos)</label>
-        <input id="{{ name }}-timeout" name="{{ name }}.timeout" type="number" min="0" step="any"
-               value="{{ fields[name ~ '.timeout'] }}" placeholder="global">
-        {{ effective(view[name]['timeout'] if view else none) }}
-      </div>
-      <div class="field">
-        <label for="{{ name }}-bin">Ejecutable</label>
-        <input id="{{ name }}-bin" name="{{ name }}.bin" type="text"
-               value="{{ fields[name ~ '.bin'] }}" placeholder="{{ h.default_bin }}">
-        {{ effective(view[name]['bin'] if view else none) }}
-      </div>
-    </div>
-  </section>
+  {% for name, h in harness_cards %}
+    {% if name == active_name %}{{ harness_card(name, h) }}{% endif %}
   {% endfor %}
+  <details class="others"{% if error_harnesses | reject("equalto", active_name) | list %} open{% endif %}>
+    <summary>Otros motores</summary>
+    {% for name, h in harness_cards %}
+      {% if name != active_name %}{{ harness_card(name, h) }}{% endif %}
+    {% endfor %}
+  </details>
 
   <div class="save-bar spread">
-    <span class="mono muted" title="{{ path }}">{{ fname }}</span>
+    <p class="field-hint save-note">Al guardar se reescribe <code>{{ fname }}</code> (se pierden los comentarios; se guarda una copia en <code title="{{ backup }}">{{ backup }}</code>).</p>
     <button class="btn btn-primary" type="submit">Guardar</button>
   </div>
 </form>
-
-{% from "partials/relabel.html" import relabel_buttons %}
-<section class="card settings-relabel" aria-labelledby="relabel-title">
-  <h2 id="relabel-title">Clasificación con IA</h2>
-  <p class="muted">Asigna categoría y etiquetas a los vídeos de toda la biblioteca. Las ediciones manuales se conservan. Para un solo canal, usa la página del canal.</p>
-  {{ relabel_buttons() }}
-</section>
 {% endblock %}

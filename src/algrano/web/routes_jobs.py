@@ -15,7 +15,7 @@ from algrano.harnesses import HARNESSES
 from algrano.models import AlgranoError
 from algrano.storage import Store
 from algrano.urls import classify_url
-from algrano.web.jobs import Job, channel_link, summary_link
+from algrano.web.jobs import Job, available_langs, channel_link, fallback_title, summary_link
 from algrano.web.lookup import channel_name, find_channel_info, find_video_info, video_title
 
 router = APIRouter()
@@ -31,14 +31,55 @@ async def _form(request: Request) -> dict[str, str]:
     return {k: v[-1] for k, v in data.items()}
 
 
+def _job_title(request: Request, job: Job) -> str:
+    return _titles(request, [job])[job.id]
+
+
 def _job_ctx(request: Request, job: Job) -> dict[str, Any]:
     output = request.app.state.output
+    error = str(job.result.get("error") or "")
     return {
         "job": job,
+        "title": _job_title(request, job),
+        "alt_langs": available_langs(error)
+        if job.result.get("video_status") == "no_subtitles"
+        else [],
+        "retry_fields": _retry_fields(job),
+        "switch_href": "/nuevo?" + _switch_qs(job),
         "summary_href": summary_link(output, job.result.get("summary_path")),
         "channel_href": channel_link(output, job.result.get("index_path")),
         "harness_label": HARNESSES[job.harness].label if job.harness in HARNESSES else job.harness,
     }
+
+
+def _retry_fields(job: Job) -> list[tuple[str, str]]:
+    """Campos ocultos que reproducen el trabajo en POST /trabajos (o /trabajos/reclasificar)."""
+    p = job.params
+    if job.kind == "relabel":
+        keys = {"canal": p.get("canal"), "video": p.get("video")}
+        for flag in ("only_pending", "force"):
+            keys[flag] = "1" if p.get(flag) else "0"
+    else:
+        keys = {
+            "url": p.get("url"),
+            "lang": p.get("lang"),
+            "refresh_summary": "1" if p.get("refresh_summary") else "0",
+            "refresh_labels": "1" if p.get("refresh_labels") else "0",
+            "limit": p.get("limit"),
+            "harness": p.get("harness"),
+            "model": p.get("model"),
+            "reasoning_effort": p.get("reasoning_effort"),
+            "timeout": p.get("timeout"),
+        }
+    return [(k, str(v)) for k, v in keys.items() if v not in (None, "")]
+
+
+def _switch_qs(job: Job) -> str:
+    """Formulario de nuevo trabajo con los mismos parámetros, sin fijar el motor."""
+    from urllib.parse import urlencode
+
+    skip = ("harness", "model", "reasoning_effort", "refresh_summary", "refresh_labels")
+    return urlencode([(k, v) for k, v in _retry_fields(job) if k not in skip])
 
 
 def _selector_ctx(request: Request, values: dict[str, str]) -> dict[str, Any]:
@@ -140,6 +181,7 @@ async def create_job(request: Request):
         "refresh_summary": values.get("refresh_summary", "") not in ("", "0", "false"),
         "refresh_labels": values.get("refresh_labels", "") not in ("", "0", "false"),
         "limit": values.get("limit"),
+        "video_ids": values.get("video_ids"),
         "harness": values.get("harness"),
         "model": values.get("model"),
         "reasoning_effort": values.get("reasoning_effort"),
@@ -149,6 +191,13 @@ async def create_job(request: Request):
         job = request.app.state.jobs.submit(params)
     except AlgranoError as e:
         if request.headers.get("hx-request"):
+            if "límite" in str(e):
+                # Error del campo «límite»: se muestra junto al campo (dentro de las opciones).
+                return HTMLResponse(
+                    escape(str(e)),
+                    status_code=400,
+                    headers={"HX-Retarget": "#limit-error", "HX-Reswap": "innerHTML"},
+                )
             return _render(request, "partials/command_error.html", status_code=400, error=str(e))
         return _form_page(request, values, str(e), 400)
     if request.headers.get("hx-request"):
@@ -182,16 +231,13 @@ def _titles(request: Request, jobs: list[Job]) -> dict[str, str]:
     store = Store(request.app.state.output)
     titles: dict[str, str] = {}
     for job in jobs:
-        if job.kind not in ("video", "channel"):
-            continue
         title = job.result.get("title")
-        if not title:
+        if not title and job.kind in ("video", "channel"):
             url = str(job.params.get("url") or "")
             title = (video_title if job.kind == "video" else channel_name)(store, url)
             if title and not job.is_active:
                 job.result["title"] = title
-        if title:
-            titles[job.id] = title
+        titles[job.id] = title or fallback_title(job.kind, job.params)
     return titles
 
 
@@ -209,13 +255,19 @@ def jobs_table(request: Request) -> HTMLResponse:
 
 @router.get("/trabajos/activos", response_class=HTMLResponse)
 def active_jobs(request: Request) -> HTMLResponse:
-    n = sum(1 for job in request.app.state.jobs.list() if job.is_active)
+    jobs = request.app.state.jobs.list()
+    running = sum(1 for job in jobs if job.status == "running")
+    queued = sum(1 for job in jobs if job.status == "queued")
+    n = running + queued
     if not n:
         return HTMLResponse("")
-    label = f"{n} trabajo{'s' if n != 1 else ''} en curso"
+    parts = ([f"{running} en curso"] if running else []) + ([f"{queued} en cola"] if queued else [])
+    label = " · ".join(parts)
     return HTMLResponse(
         f'<span class="activity-dot" aria-hidden="true"></span>'
-        f'<span aria-hidden="true">{n}</span><span class="sr-only">{label}</span>'
+        f'<span class="act-long" aria-hidden="true">{label}</span>'
+        f'<span class="act-short" aria-hidden="true">{n}</span>'
+        f'<span class="sr-only">{label}</span>'
     )
 
 
@@ -251,7 +303,7 @@ async def job_stream(request: Request, job_id: str):
 
     async def events():
         sent = 0
-        last_progress: dict[str, int] | None = None
+        last_progress: tuple[dict[str, int], str | None] | None = None
         last_state: tuple[str, bool] | None = None
         progress_tpl = request.app.state.templates.get_template("partials/job_progress.html")
         while True:
@@ -263,8 +315,9 @@ async def job_stream(request: Request, job_id: str):
                 clean = line.replace("\r", "").replace("\n", " ")
                 yield _sse("log", f'<span class="log-line">{escape(clean)}</span>')
             sent += len(lines)
-            if job.kind == "channel" and progress != last_progress and progress["total"]:
-                last_progress = progress
+            marker = (progress, job.current_video)
+            if job.kind == "channel" and marker != last_progress and progress["total"]:
+                last_progress = marker
                 yield _sse("progress", progress_tpl.render(job=job, progress=progress).strip())
             state = (job.status, job.cancel_requested)
             if not finished and state != last_state:

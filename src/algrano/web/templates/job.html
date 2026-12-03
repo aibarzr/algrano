@@ -1,22 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Trabajo {{ job.id if job else "" }}{% endblock %}
+{% block title %}{{ title if job else "Trabajo no encontrado" }}{% endblock %}
 {% block content %}
 {% if not job %}
 <div class="eyebrow">TRABAJO</div>
 <h1>Trabajo no encontrado</h1>
-<p class="muted">Los trabajos se guardan en memoria y se pierden al reiniciar. <a href="/trabajos">Volver a la lista</a>.</p>
+<p class="muted">Los trabajos se guardan en memoria y se pierden al reiniciar el servidor. Las síntesis guardadas siguen en la biblioteca.</p>
+<p class="job-actions"><a class="btn btn-primary" href="/">Ir a la biblioteca</a> <a class="btn" href="/trabajos">Ver la lista de trabajos</a></p>
 {% else %}
-<div class="eyebrow">TRABAJO <span class="mono">{{ job.id }}</span></div>
-<h1 class="job-title">{{ {"channel": "Canal", "relabel": "Reclasificar"}.get(job.kind, "Vídeo") }} <span class="mono job-url">{{ job.params.url }}</span></h1>
-{% include "partials/job_meta.html" %}
+<div class="eyebrow">{{ {"channel": "CANAL", "relabel": "ETIQUETAS"}.get(job.kind, "VÍDEO") }}</div>
+<h1 class="job-title">{{ title }}</h1>
 <div {% if job.is_active %}hx-ext="sse" sse-connect="/trabajos/{{ job.id }}/stream" sse-close="done"{% endif %}>
   <div id="job-state" role="status" aria-live="polite"{% if job.is_active %} sse-swap="status,done"{% endif %}>
     {% include "partials/job_state.html" %}
   </div>
-  <h2>Registro</h2>
-  <div class="log" id="job-log" {% if job.is_active %}sse-swap="log" hx-swap="beforeend"{% endif %}>
-    {%- if not job.is_active %}{% for line in job.lines %}<span class="log-line">{{ line }}</span>{% endfor %}{% endif -%}
-  </div>
+  <details class="job-details">
+    <summary>Parámetros</summary>
+    {% include "partials/job_meta.html" %}
+  </details>
+  <details class="job-details"{% if job.is_active or job.status in ("failed", "stopped_by_provider") %} open{% endif %}>
+    <summary>Registro</summary>
+    <div class="log" id="job-log" {% if job.is_active %}sse-swap="log" hx-swap="beforeend"{% endif %}>
+      {%- if not job.is_active %}{% for line in job.lines %}<span class="log-line">{{ line }}</span>{% endfor %}{% endif -%}
+    </div>
+  </details>
 </div>
 {% endif %}
 {% endblock %}
@@ -26,7 +32,12 @@
   (function () {
     var log = document.getElementById('job-log');
     if (!log) return;
-    new MutationObserver(function () { log.scrollTop = log.scrollHeight; })
+    // Solo se sigue el final si la persona ya estaba al final del registro.
+    var stick = true;
+    log.addEventListener('scroll', function () {
+      stick = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    });
+    new MutationObserver(function () { if (stick) log.scrollTop = log.scrollHeight; })
       .observe(log, { childList: true });
   })();
 </script>
