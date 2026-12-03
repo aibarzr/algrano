@@ -386,8 +386,8 @@ def test_catalog_links_keep_query_and_sit_after_results_when_filtered(labeled):
     assert "categoria=tecnologia&amp;q=video" in html or "q=video&amp;categoria=tecnologia" in html
     assert "en toda la biblioteca" in html
     filtered = labeled.get("/?categoria=tecnologia").text
-    assert filtered.index('id="results"') < filtered.index("Filtrar por categoría o etiqueta")
-    assert "<details class=\"card label-panel\" open>" not in filtered
+    assert filtered.index('id="results"') < filtered.index('<dialog id="label-dialog"')
+    assert 'class="label-dialog" aria-labelledby="label-dialog-title">' in filtered
 
 
 def test_home_hides_recent_and_channels_when_active(labeled):
@@ -614,10 +614,14 @@ def test_home_order_and_filters_panel(labeled):
     )
     pos = [html.index(s) for s in marks]
     assert pos[0] < pos[2]
-    assert "<details class=\"card label-panel\">" in html  # cerrado sin filtro
+    assert '<dialog id="label-dialog"' in html
+    assert 'class="label-dialog" open' not in html  # cerrado al cargar
+    assert 'data-open-dialog="label-dialog"' in html
+    assert html.index('id="lib-q"') < html.index('data-open-dialog="label-dialog"')
     assert "CLASIFICACIÓN CON IA" not in html and "Etiquetar síntesis sin clasificar" not in html
     active = labeled.get("/?categoria=tecnologia").text
-    assert "<details class=\"card label-panel\">" in active and "1 activo" in active
+    assert '<dialog id="label-dialog"' in active
+    assert '1<span class="sr-only"> activo</span>' in active
 
 
 def test_recent_has_thumbnail(client):
@@ -706,7 +710,7 @@ def test_fecha_filter_formats_short_spanish_dates():
 def test_home_forms_have_visible_labels_and_status_lines(client):
     html = client.get("/").text
     assert '<label for="url" class="command-label">' in html
-    assert '<label for="lib-q" class="command-label">Buscar en la biblioteca</label>' in html
+    assert '<label for="lib-q" class="sr-only">Buscar en la biblioteca</label>' in html
     assert 'id="search-status"' in html and 'role="status"' in html
     assert 'id="command-error" class="command-error" aria-live="polite"' in html
 

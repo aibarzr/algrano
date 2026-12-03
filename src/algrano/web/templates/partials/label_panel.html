@@ -1,13 +1,14 @@
 {% from "partials/icons.html" import icon %}
-{#- Catálogo de categorías y etiquetas (siempre plegado). Contexto: categories, tags (con url), categoria, tag. -#}
-{% set active_count = (1 if categoria else 0) + (1 if tag else 0) %}
+{#- Catálogo de categorías y etiquetas en un diálogo modal; lo abre el botón «Filtrar» de la barra de búsqueda
+    (data-open-dialog="label-dialog"). Contexto: categories, tags (con url), categoria, tag. -#}
 {% if categories or tags %}
-<details class="card label-panel">
-  <summary class="label-panel-head">
-    <span class="label-panel-title">{{ icon("tag", 16) }} Filtrar por categoría o etiqueta{% if active_count %} <span class="badge">{{ active_count }} {{ "activo" if active_count == 1 else "activos" }}</span>{% endif %}</span>
-    {{ icon("chevron-down", 16) }}
-  </summary>
+<dialog id="label-dialog" class="label-dialog" aria-labelledby="label-dialog-title">
+  <div class="label-dialog-head">
+    <h3 id="label-dialog-title">{{ icon("tag", 16) }} Filtrar por categoría o etiqueta</h3>
+    <form method="dialog"><button class="btn btn-icon" aria-label="Cerrar">{{ icon("x", 16) }}</button></form>
+  </div>
   <p class="muted label-panel-note">Los recuentos son de toda la biblioteca, no de la búsqueda actual.</p>
+  <div class="label-dialog-body">
   {% if categories %}
   <p class="eyebrow">CATEGORÍAS · en toda la biblioteca</p>
   <nav class="chips" aria-label="Filtrar por categoría">
@@ -27,5 +28,6 @@
   </nav>
   {% if tag_total > tags|length %}<p class="muted">Se muestran las {{ tags|length }} más usadas de {{ tag_total }}.</p>{% endif %}
   {% endif %}
-</details>
+  </div>
+</dialog>
 {% endif %}
