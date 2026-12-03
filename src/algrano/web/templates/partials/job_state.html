@@ -1,7 +1,9 @@
 {% from "partials/icons.html" import icon %}
 <div class="job-status-row">
   {% include "partials/status_badge.html" %}
-  {% if job.is_active %}
+  {% if job.is_active and job.cancel_requested %}
+  <span class="muted">Cancelación solicitada. Se detendrá al terminar la etapa actual.</span>
+  {% elif job.is_active %}
   <form method="post" action="/trabajos/{{ job.id }}/cancelar">
     <button type="submit" class="btn btn-sm">{{ icon("x", 16) }} Cancelar</button>
   </form>

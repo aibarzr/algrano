@@ -63,6 +63,13 @@ def test_select_limit_most_recent_first_undated_last_stable():
     assert [e.order for e in select_entries(entries, 99)] == [2, 4, 5, 1, 0, 3]
 
 
+def test_select_limit_applies_to_entries_needing_processing():
+    entries = [entry(1, "20200101"), entry(2, "20220101"), entry(3, "20210101"), entry(4)]
+    done = {entries[1].video_id, entries[2].video_id}  # los dos más recientes ya resumidos
+    picked = select_entries(entries, 2, lambda e: e.video_id not in done)
+    assert [e.order for e in picked] == [1, 4]
+
+
 # --------------------------------------------------------------------------- enumeración
 
 
@@ -231,13 +238,24 @@ def test_summarized_with_missing_file_is_reprocessed(env):
     assert env.processed == [vid(1)]
 
 
-def test_limit_selects_recent_before_cache(env):
+def test_limit_selects_recent_pending(env):
     result = env.run(limit=2)
     assert env.processed == [vid(4), vid(3)]
     assert result.summarized == 2
     cat = env.catalog()
     assert cat["videos"][vid(1)]["status"] == "pending"
     assert len(cat["videos"]) == 4
+
+
+def test_limit_skips_already_summarized(env):
+    env.run(limit=2)  # resume los 2 más recientes
+    env.processed.clear()
+    env.run(limit=2)
+    assert env.processed == [vid(2), vid(1)]
+    assert any("2 pendientes (máximo 2)" in m for m in env.logs)
+    env.processed.clear()
+    env.run(limit=2)  # nada pendiente: no procesa nada
+    assert env.processed == []
 
 
 def test_catalog_merge_preserves_old_entries(env):

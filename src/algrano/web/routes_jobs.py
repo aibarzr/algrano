@@ -251,6 +251,7 @@ async def job_stream(request: Request, job_id: str):
     async def events():
         sent = 0
         last_progress: dict[str, int] | None = None
+        last_state: tuple[str, bool] | None = None
         progress_tpl = request.app.state.templates.get_template("partials/job_progress.html")
         while True:
             snap = manager.snapshot(job_id, sent)
@@ -264,6 +265,16 @@ async def job_stream(request: Request, job_id: str):
             if job.kind == "channel" and progress != last_progress and progress["total"]:
                 last_progress = progress
                 yield _sse("progress", progress_tpl.render(job=job, progress=progress).strip())
+            state = (job.status, job.cancel_requested)
+            if not finished and state != last_state:
+                # En cola → en curso o "cancelación solicitada": se vuelve a pintar el estado.
+                last_state = state
+                last_progress = None  # el bloque de estado incluye el progreso: se repite
+                ctx = _job_ctx(request, job)
+                html = request.app.state.templates.get_template("partials/job_state.html").render(
+                    request=request, **ctx
+                )
+                yield _sse("status", html.replace("\r", ""))
             if finished:
                 ctx = _job_ctx(request, job)
                 env = request.app.state.templates

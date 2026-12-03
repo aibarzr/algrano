@@ -33,8 +33,8 @@
   <form method="post" action="/trabajos" class="lib-actionbar">
     <input type="hidden" name="url" value="{{ channel.url }}">
     <div class="row">
-      <label for="limit" class="sr-only">Límite</label>
-      <input type="number" id="limit" name="limit" min="1" placeholder="Límite: todos" aria-label="Límite de vídeos" class="lib-limit">
+      <label for="limit" class="sr-only">Máximo de vídeos pendientes a procesar</label>
+      <input type="number" id="limit" name="limit" min="1" placeholder="Máx. pendientes: todos" aria-label="Máximo de vídeos pendientes a procesar" class="lib-limit">
       <button class="btn btn-primary" type="submit">Procesar pendientes</button>
     </div>
     <p class="field-hint">Procesa los vídeos nuevos y reintenta los pendientes y fallidos.</p>

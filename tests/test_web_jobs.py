@@ -535,3 +535,66 @@ def test_detect_unknown_not_marked(tmp_path):
     assert "Ya resumido" not in client.get("/nuevo/detectar", params={"url": other}).text
     text = client.get("/nuevo/detectar", params={"url": "https://www.youtube.com/@otro"}).text
     assert "En biblioteca" not in text
+
+
+def test_sse_status_event_on_start(tmp_path):
+    gate = threading.Event()
+
+    def fake_video(url, **kw):
+        gate.wait(5)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    job = app.state.jobs.submit({"url": VIDEO})
+    client = client_for(app)
+    threading.Timer(0.5, gate.set).start()
+    with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
+        body = "".join(response.iter_text())
+    assert "event: status" in body
+    assert body.index("event: status") < body.index("event: done")
+
+
+def test_job_state_shows_cancel_requested(tmp_path):
+    started = threading.Event()
+    release = threading.Event()
+
+    def fake_video(url, **kw):
+        started.set()
+        release.wait(5)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    manager = app.state.jobs
+    job = manager.submit({"url": VIDEO})
+    assert started.wait(5)
+    client = client_for(app)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "/cancelar" in page and "Cancelación solicitada" not in page
+    manager.cancel(job.id)
+    assert job.cancel_requested
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "Cancelación solicitada" in page and "Se detendrá al terminar la etapa actual" in page
+    assert "/cancelar" not in page and "Cancelando" in page
+    release.set()
+
+
+def test_sse_status_event_reflects_cancel_requested(tmp_path):
+    started = threading.Event()
+    gate = threading.Event()
+
+    def fake_video(url, **kw):
+        started.set()
+        gate.wait(5)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    manager = app.state.jobs
+    job = manager.submit({"url": VIDEO})
+    assert started.wait(5)
+    client = client_for(app)
+    threading.Timer(0.5, lambda: manager.cancel(job.id)).start()
+    threading.Timer(1.2, gate.set).start()
+    with client.stream("GET", f"/trabajos/{job.id}/stream") as response:
+        body = "".join(response.iter_text())
+    assert body.count("event: status") >= 2
+    assert "Cancelación solicitada" in body.split("event: done")[0]
