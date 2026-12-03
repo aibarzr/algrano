@@ -397,9 +397,10 @@ input[type=number].lib-limit { width: 160px; }
 .lib-header-actions { margin-bottom: var(--space-6); }
 .lib-track select { width: auto; padding: 4px 12px; font-size: 13px; }
 .lib-dialog-actions { justify-content: flex-end; margin-top: var(--space-4); }
-.transcript .seg { display: flex; gap: var(--space-3); align-items: baseline; padding: var(--space-1) var(--space-3); border-left: 2px solid transparent; color: var(--text-secondary); }
-.transcript .seg.cited { border-left-color: var(--color-accent-primary); background: var(--color-accent-subtle); color: var(--text-primary); }
-.transcript .seg .chip-ts { flex: none; }
+.transcript .tblock { display: flex; gap: var(--space-3); align-items: baseline; padding: var(--space-2) var(--space-3); border-left: 2px solid transparent; color: var(--text-secondary); }
+.transcript .tblock.cited { border-left-color: var(--color-accent-primary); }
+.transcript .seg.cited { background: var(--color-accent-subtle); color: var(--text-primary); border-radius: 2px; }
+.transcript .tblock .chip-ts { flex: none; }
 @media (max-width: 639px) {
   .lib-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); }
   .lib-row .lib-row-main { grid-row: 1 / span 2; grid-column: 1; }
@@ -506,11 +507,36 @@ main:focus { outline: none; }
 .transcript-search { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); max-width: 480px; }
 .transcript-search input { flex: 1; }
 .transcript-search .num { white-space: nowrap; min-width: 9ch; }
-.transcript .seg[hidden] { display: none; }
-.transcript .seg .seg-text { flex: 1; min-width: 0; }
+.transcript .tblock[hidden] { display: none; }
+.transcript .tblock .seg-text { flex: 1; min-width: 0; margin: 0; line-height: 1.6; }
+.transcript mark.current { background: var(--color-accent-primary); color: var(--bg-canvas); }
+.transcript-search .btn-sm { flex: none; min-width: 32px; justify-content: center; }
+.transcript-filter { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+.transcript .tblock:focus-visible, #panel-resumen [tabindex="-1"]:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
+.transcript .tblock:focus:not(:focus-visible), #panel-transcripcion:focus, #panel-resumen h2:focus { outline: none; }
 .transcript mark { background: var(--color-accent-subtle); color: var(--color-accent-text); border-radius: 2px; padding: 0 2px; }
-.seg-back { flex: none; padding: 0; border: 0; background: none; color: var(--color-link); font: 500 12px/1.4 var(--font-body); cursor: pointer; }
-.seg-back:hover { text-decoration: underline; }
+.seg-back, .chip-src { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-link); cursor: pointer; }
+.chip-src { width: 20px; height: 20px; vertical-align: middle; color: var(--text-muted); }
+@media (hover: hover) and (pointer: fine) { .seg-back:hover, .chip-src:hover { background: var(--bg-elevated); color: var(--text-primary); } }
+@media (pointer: coarse) { .seg-back { width: 36px; height: 36px; } }
+.meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: 13px; color: var(--text-secondary); }
+.meta-line .sep { color: var(--text-muted); }
+.read-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); font-size: 13px; }
+.read-nav a { color: var(--text-secondary); }
+.callout-actionable { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.regen-track { margin: 0 0 var(--space-3); font-size: 14px; }
+.regen-config { margin: 0 0 var(--space-4); }
+.show-narrow { display: none; }
+#video-root .chip-more { display: inline-block; }
+#video-root .labels-block:not(.tags-open) .tag-extra { display: none; }
+.labels-chips .relabel-form { display: inline-flex; margin: 0; }
+@media (max-width: 639px) {
+  .show-wide { display: none; }
+  .show-narrow { display: inline-flex; }
+  .meta-line { margin-bottom: var(--space-2); }
+  .lib-header-actions { margin-bottom: var(--space-3); }
+  .transcript .tblock { padding-inline: var(--space-2); gap: var(--space-2); }
+}
 #panel-resumen .flash-hit { background: var(--color-accent-subtle); border-radius: var(--radius-md); box-shadow: 0 0 0 4px var(--color-accent-subtle); transition: background 0.4s; }
 
 /* ---- pages: jobs ---- */

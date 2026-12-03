@@ -600,6 +600,25 @@ def test_sse_status_event_reflects_cancel_requested(tmp_path):
     assert "Cancelación solicitada" in body.split("event: done")[0]
 
 
+def test_subtitle_kind_reaches_process_video(tmp_path):
+    seen = {}
+
+    def fake_video(url, **kw):
+        seen.update(kw)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path=str(tmp_path / "x.md"))
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    response = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}&lang=es&subtitle_kind=auto&harness=claude&refresh_summary=1",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    job = wait(app.state.jobs, response.headers["location"].rsplit("/", 1)[1])
+    assert job.status == "done"
+    assert seen["lang"] == "es" and seen["subtitle_kind"] == "auto"
+
 def test_video_ids_restrict_channel_run(tmp_path):
     seen = {}
 

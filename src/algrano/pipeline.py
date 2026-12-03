@@ -60,6 +60,7 @@ def process_video(
     youtube: YouTube,
     llm: LLM,
     lang: str | None = None,
+    subtitle_kind: str | None = None,
     refresh_summary: bool = False,
     labels_settings: LabelSettings | None = None,
     refresh_labels: bool = False,
@@ -72,7 +73,7 @@ def process_video(
     slug = store.video_slug(channel_dir, meta.video_id, meta.title)
     store.save_video_meta(channel_dir, slug, meta)
 
-    track = select_track(meta, lang)
+    track = select_track(meta, lang, subtitle_kind)
     log(f"Pista: {track.key}")
     tdir = store.track_dir(channel_dir, slug, track)
 

@@ -185,14 +185,16 @@
   }
 
   var dialog = document.getElementById("regen-dialog");
-  var openBtn = document.getElementById("regen-open");
+  var openBtns = Array.prototype.slice.call(document.querySelectorAll("[data-regen-open]"));
   var cancel = document.getElementById("regen-cancel");
-  if (dialog && openBtn) {
-    openBtn.addEventListener("click", function () {
-      var menu = openBtn.closest("details");
-      if (menu) menu.open = false;
-      if (dialog.showModal) dialog.showModal();
-      else dialog.setAttribute("open", "");
+  if (dialog && openBtns.length) {
+    openBtns.forEach(function (openBtn) {
+      openBtn.addEventListener("click", function () {
+        var menu = openBtn.closest("details");
+        if (menu) menu.open = false;
+        if (dialog.showModal) dialog.showModal();
+        else dialog.setAttribute("open", "");
+      });
     });
     if (cancel) cancel.addEventListener("click", function () { dialog.close(); });
   }

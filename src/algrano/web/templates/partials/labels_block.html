@@ -11,7 +11,8 @@
     {% if lb %}{% for t in lb.tags %}<a class="chip chip-tag{% if loop.index > 3 %} tag-extra{% endif %}" href="/?{{ {'tag': t}|urlencode }}">#{{ t }}</a>{% endfor %}
     {% if lb.tags|length > 3 %}<button type="button" class="chip chip-more" aria-expanded="false"
       onclick="var b=document.getElementById('labels-block');var o=b.classList.toggle('tags-open');this.setAttribute('aria-expanded',String(o));this.textContent=o?'menos':'+{{ lb.tags|length - 3 }}'">+{{ lb.tags|length - 3 }}</button>{% endif %}{% endif %}
-    {% if not lb %}<span class="muted">Sin clasificar</span>{% endif %}
+    {% if not lb %}<span class="muted">Sin clasificar</span>
+    <form method="post" action="/trabajos/reclasificar" class="relabel-form"><input type="hidden" name="canal" value="{{ v.channel_slug }}"><input type="hidden" name="video" value="{{ v.slug }}"><button class="btn btn-sm" type="submit">{{ icon("tag", 16) }} Clasificar</button></form>{% endif %}
     {% if lb and lb.source == "manual" %}<span class="badge" title="Editado a mano">manual</span>{% endif %}
   </div>
   <form id="labels-form" class="labels-form" method="post" action="/c/{{ v.channel_slug }}/{{ v.slug }}/etiquetas"

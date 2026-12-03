@@ -31,15 +31,26 @@ def _cited_segments(transcript: Transcript, point: Point) -> list[Segment]:
 CLUSTER_GAP_MS = 30_000  # segmentos citados a menos de 30 s comparten un único enlace
 
 
-def _link_starts(segments: list[Segment]) -> list[Segment]:
-    """Primer segmento de cada grupo de citas cercanas en el tiempo."""
-    starts: list[Segment] = []
+def _link_groups(segments: list[Segment]) -> list[list[Segment]]:
+    """Segmentos citados agrupados por cercanía (el primero de cada grupo da el enlace)."""
+    groups: list[list[Segment]] = []
     previous: Segment | None = None
     for segment in segments:
         if previous is None or segment.start_ms - previous.start_ms > CLUSTER_GAP_MS:
-            starts.append(segment)
+            groups.append([])
+        groups[-1].append(segment)
         previous = segment
-    return starts
+    return groups
+
+
+def _link_starts(segments: list[Segment]) -> list[Segment]:
+    """Primer segmento de cada grupo de citas cercanas en el tiempo."""
+    return [group[0] for group in _link_groups(segments)]
+
+
+def point_link_groups(transcript: Transcript, point: Point) -> list[list[Segment]]:
+    """Grupos de segmentos citados por un punto; cada grupo corresponde a un enlace."""
+    return _link_groups(_cited_segments(transcript, point))
 
 
 def point_links(transcript: Transcript, point: Point) -> list[tuple[str, int, str]]:
