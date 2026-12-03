@@ -112,10 +112,12 @@ def library_home(
     if filtered:
         results = library.videos_by(store, categoria, tag)
         if q.strip():
-            results = [r for r in results if library.matches(r, q)]
+            results = library.search_rows(store, results, q)
     else:
         results = library.search(store, q, limit=10**6) if q.strip() else []
-    results, pager = _paged(request, library.sort_rows(results, orden), pagina, "#explorar")
+    # Con búsqueda y sin orden explícito, por relevancia.
+    effective = orden or ("relevancia" if q.strip() else "")
+    results, pager = _paged(request, library.sort_rows(results, effective), pagina, "#explorar")
     ctx = {
         "pager": pager,
         "orden": orden,

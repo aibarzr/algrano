@@ -639,3 +639,70 @@ def test_empty_url_submit_returns_styled_error(client):
     )
     assert response.status_code == 400
     assert "callout-error" in response.text and "Introduce la URL" in response.text
+
+
+# --------------------------------------------------------------------------- búsqueda
+
+
+def _synth_client(tmp_path):
+    root = tmp_path / "output"
+    store = Store(root)
+    cdir = store.channel_dir("UC1", "Cocina Río")
+    texts = {
+        "aaaaaaaaaaa": ("Pasta fresca", "20260101", "Una receta de masa casera con huevos."),
+        "bbbbbbbbbbb": ("Otro vídeo", "20260301", "Hablamos de la PASTA " + "y más cosas " * 30),
+        "ccccccccccc": ("Sin relación", "20260201", "Nada que ver. Café y música <b>x</b>."),
+    }
+    slugs = {}
+    for vid, (title, date, idea) in texts.items():
+        slug = _video(store, cdir, vid, title, date, tracks=[("es", "manual")])
+        slugs[vid] = slug
+        tdir = store.video_dir(cdir, slug) / store.summary_tracks(cdir, slug)[0][0]
+        write_json(summary_json_path(tdir), Summary(idea, [Point("Punto", [1])]).to_dict())
+    return TestClient(create_app(root)), store, slugs
+
+
+def test_search_matches_synthesis_with_snippet(tmp_path):
+    _, store, _ = _synth_client(tmp_path)
+    hits = {r["video_id"]: r for r in library.search(store, "MÁSA")}
+    assert set(hits) == {"aaaaaaaaaaa"}  # acento y mayúsculas ignorados
+    hit = hits["aaaaaaaaaaa"]
+    assert hit["match"] == ["síntesis"]
+    s, e = hit["snippet_marks"][0]
+    assert hit["snippet"][s:e].lower() == "masa"
+    assert library.search(store, "zzzz") == []
+
+
+def test_search_match_reasons_and_relevance_order(tmp_path):
+    _, store, _ = _synth_client(tmp_path)
+    hits = library.search(store, "pasta")
+    # título antes que texto, aunque el de texto sea más reciente
+    assert [r["video_id"] for r in hits] == ["aaaaaaaaaaa", "bbbbbbbbbbb"]
+    assert hits[0]["match"] == ["título"] and hits[0]["rank"] == 0
+    assert hits[1]["match"] == ["síntesis"] and hits[1]["rank"] == 3
+    assert hits[1]["snippet"] and len(hits[1]["snippet"]) <= library.SNIPPET_CHARS + 2
+    by_channel = library.search(store, "cocina rio")
+    assert len(by_channel) == 3 and by_channel[0]["match"] == ["canal"]
+    assert by_channel[0]["snippet"] is None and by_channel[0]["snippet_marks"] == []
+
+
+def test_search_cache_invalidates_on_mtime(tmp_path):
+    _, store, slugs = _synth_client(tmp_path)
+    assert library.search(store, "dragon") == []
+    cdir = store.channels()[0][0]
+    slug = slugs["ccccccccccc"]
+    path = summary_json_path(store.video_dir(cdir, slug) / store.summary_tracks(cdir, slug)[0][0])
+    write_json(path, Summary("Un dragón", [Point("Punto", [1])]).to_dict())
+    os.utime(path, (5000, 5000))
+    assert [r["video_id"] for r in library.search(store, "dragon")] == ["ccccccccccc"]
+
+
+def test_home_search_shows_total_reason_snippet_and_sorts(tmp_path):
+    c, _, _ = _synth_client(tmp_path)
+    html = c.get("/?q=pasta").text.split('id="results"')[1]
+    assert "2 resultados" in html and "Coincide en: título" in html
+    assert "Coincide en: síntesis" in html and "<mark>PASTA</mark>" in html
+    assert html.index("Pasta fresca") < html.index("Otro vídeo")
+    by_date = c.get("/?q=pasta&orden=fecha").text.split('id="results"')[1]
+    assert by_date.index("Otro vídeo") < by_date.index("Pasta fresca")
+    assert "&lt;b&gt;x&lt;/b&gt;" in c.get("/?q=musica").text
