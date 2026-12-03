@@ -336,6 +336,20 @@ dialog[open]::backdrop { background: rgba(0, 0, 0, 0.6); transition-duration: 20
 .save-bar .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .save-bar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--space-8); background: linear-gradient(to bottom, transparent, var(--bg-canvas)); pointer-events: none; }
 .settings-form { padding-bottom: var(--space-4); }
+.settings-form .save-note { margin: 0; min-width: 0; }
+.settings-form .card-active { border-color: var(--color-accent-primary); }
+.settings-form .badge-active { margin-left: var(--space-2); background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.settings-form .badge-override { background: var(--color-warn-bg); color: var(--color-warn); }
+.settings-form .override-note { margin-top: var(--space-2); }
+.settings-form .override-note .badge { display: inline-block; margin-bottom: var(--space-1); }
+.settings-form .override-note .field-hint { margin-top: 0; }
+.settings-form .field-error { font: 500 12px/1.4 var(--font-body); color: var(--color-error); margin: var(--space-1) 0 0; }
+.settings-form .field input[aria-invalid="true"], .settings-form .field select[aria-invalid="true"] { border-color: var(--color-error); }
+.settings-form .others { margin: var(--space-4) 0; }
+.settings-form .others > summary { cursor: pointer; font: 500 13px/1.4 var(--font-body); color: var(--text-secondary); padding: var(--space-2) 0; }
+.settings-form .others .card { margin-top: var(--space-4); }
+.settings-library { margin-bottom: var(--space-6); }
+.settings-library > h2:first-child { margin: 0 0 var(--space-2); }
 
 /* pages: library */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
