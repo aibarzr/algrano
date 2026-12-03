@@ -2,7 +2,6 @@
 {% from "partials/icons.html" import icon %}
 {% from "partials/relabel.html" import relabel_buttons %}
 {% block title %}{{ v.title }}{% endblock %}
-{% block wrap_class %}wrap-read{% endblock %}
 {% macro point(p) -%}
   {{ p.text }}
   {%- if p.links %} <span class="ts-group">{% for l in p.links %}<a class="chip-ts chip-play" id="{{ l.cid }}" tabindex="-1" href="{{ l.url }}" data-seconds="{{ l.seconds }}" target="_blank" rel="noopener" aria-label="Reproducir desde {{ l.label }}">{{ icon("play", 12) }}{{ l.label }}</a><button type="button" class="chip-src" data-seg="{{ l.segment_id }}" data-cid="{{ l.cid }}" aria-label="Ver en la transcripción ({{ l.label }})" title="Ver en la transcripción">{{ icon("list", 12) }}</button>{% if not loop.last %} {% endif %}{% endfor %}</span>{% endif %}
@@ -78,7 +77,7 @@
 </div>
 
 <section id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
-  <article class="card">
+  <article class="card read-card">
     <p class="lead">{{ v.central_idea }}</p>
 
     <nav class="read-nav" aria-label="Secciones de la síntesis">
@@ -87,6 +86,8 @@
       {% if v.examples %}<a href="#sec-ejemplos">Ejemplos</a>{% endif %}
       <a href="#transcripcion">Transcripción</a>
     </nav>
+
+    <div class="read-body">
 
     {% if v.key_points %}
     <h2 id="sec-puntos" tabindex="-1">Puntos clave</h2>
@@ -102,10 +103,13 @@
     <h2 id="sec-ejemplos" tabindex="-1">Ejemplos</h2>
     <ul class="takeaways">{% for p in v.examples %}<li>{{ point(p) }}</li>{% endfor %}</ul>
     {% endif %}
+    </div>
   </article>
 </section>
 
 <section id="panel-transcripcion" role="tabpanel" aria-labelledby="tab-transcripcion" tabindex="-1" hidden>
+  <div class="transcript-layout">
+  <div class="transcript-tools">
   <p class="field-hint">Los pasajes citados en el resumen aparecen resaltados.</p>
   <div class="transcript-search field">
     <label for="transcript-q" class="sr-only">Buscar en la transcripción</label>
@@ -115,6 +119,7 @@
     <button type="button" class="btn btn-sm" id="transcript-next" aria-label="Coincidencia siguiente" disabled>↓</button>
   </div>
   <label class="transcript-filter"><input type="checkbox" id="transcript-cited-only"> Solo pasajes citados</label>
+  </div>
   <div class="transcript">
   {% for b in v.blocks %}
     <div class="tblock{% if b.cited %} cited{% endif %}" id="blk-{{ b.id }}" tabindex="-1"{% if b.cites %} data-cites="{{ b.cites }}"{% endif %}>
@@ -123,6 +128,7 @@
       {% if b.cited %}<button type="button" class="seg-back" aria-label="Ver en la síntesis" title="Ver en la síntesis">{{ icon("arrow-right", 14) }}</button>{% endif %}
     </div>
   {% endfor %}
+  </div>
   </div>
 </section>
 </div>
