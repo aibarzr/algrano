@@ -6,7 +6,7 @@ import json
 import math
 import re
 import unicodedata
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +74,24 @@ def parse_date(upload_date: str | None) -> date | None:
 
 def format_date(upload_date: str | None) -> str:
     return fecha(parse_date(upload_date))
+
+
+_LANG_NAMES = {
+    "es": "español",
+    "en": "inglés",
+    "pt": "portugués",
+    "fr": "francés",
+    "de": "alemán",
+    "it": "italiano",
+    "ca": "catalán",
+}
+
+
+def subtitle_label(lang: str, auto: bool) -> str:
+    """'Subtítulos automáticos en español'; el código de idioma si no está en la tabla."""
+    name = _LANG_NAMES.get(lang.split("-")[0].lower(), lang)
+    kind = "automáticos" if auto else "manuales"
+    return f"Subtítulos {kind} en {name}"
 
 
 def _sort_key(row: dict) -> tuple[int, int, str]:
@@ -303,10 +321,17 @@ def video_detail(
         "duration_label": _short_duration(duration),
         "read_minutes": max(1, math.ceil(words / READ_WPM)),
         "tracks": [
-            {"key": k, "lang": k.rsplit("-", 1)[0], "auto": k.endswith("-auto")} for k in keys
+            {
+                "key": k,
+                "lang": k.rsplit("-", 1)[0],
+                "auto": k.endswith("-auto"),
+                "label": subtitle_label(k.rsplit("-", 1)[0], k.endswith("-auto")),
+            }
+            for k in keys
         ],
         "track": selected,
         "lang": transcript.lang,
+        "subtitle_label": subtitle_label(transcript.lang, transcript.origin == "auto"),
         "auto": transcript.origin == "auto",
         "legacy": not summary.overview,
         "central_idea": summary.central_idea,
@@ -350,6 +375,7 @@ def recent_summaries(store: Store, n: int = 8) -> list[dict[str, Any]]:
                 "title": info.get("title") or vslug,
                 "central_idea": summary.get("central_idea"),
                 "date_label": format_date(info.get("upload_date")),
+                "summarized_label": fecha(datetime.fromtimestamp(mtime)),
                 "mtime": mtime,
             }
         )

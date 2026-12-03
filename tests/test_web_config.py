@@ -209,9 +209,9 @@ def test_form_post_keeps_labels(client, config_path):
 def test_settings_hosts_library_relabel(client):
     html = client.get("/ajustes").text
     section = html.split('class="card settings-relabel"', 1)[1]
-    assert "Clasificar pendientes" in section and "Reclasificar todo" in section
+    assert "Etiquetar síntesis sin clasificar" in section and "Reclasificar todo" in section
     assert 'action="/trabajos/reclasificar"' in section
-    assert section.index("Clasificar pendientes") > 0
+    assert section.index("Etiquetar síntesis sin clasificar") > 0
     assert html.index("</form>") < html.index('class="card settings-relabel"')
 
 

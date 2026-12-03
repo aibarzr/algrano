@@ -11,7 +11,7 @@
       {% if manual %}data-confirm="La categoría y las etiquetas se editaron a mano. ¿Sustituirlas por la clasificación de la IA?" data-confirm-title="Reclasificar con IA" data-confirm-ok="Reclasificar"{% endif %}>
       {{ icon("rotate-cw", 16) }} Reclasificar con IA</button>
   {% else %}
-    <button class="btn btn-sm" type="submit" name="only_pending" value="1">{{ icon("tag", 16) }} Clasificar pendientes</button>
+    <button class="btn btn-sm" type="submit" name="only_pending" value="1">{{ icon("tag", 16) }} Etiquetar síntesis sin clasificar</button>
     <button class="btn btn-sm" type="submit"
       data-confirm="Se volverán a clasificar todos los vídeos{{ ' del canal' if canal else ' de la biblioteca' }} con IA. Las ediciones manuales se conservan." data-confirm-title="Reclasificar todo" data-confirm-ok="Reclasificar todo">
       {{ icon("rotate-cw", 16) }} Reclasificar todo</button>

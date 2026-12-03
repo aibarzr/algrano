@@ -6,6 +6,16 @@
   var pending = null;
   var apiRequested = false;
   var lastChip = null;
+  var miniLink = null;
+
+  function timedUrl(seconds) {
+    var base = root.dataset.url || "";
+    return base + (base.indexOf("?") >= 0 ? "&" : "?") + "t=" + seconds + "s";
+  }
+
+  function setMiniTime(seconds) {
+    if (miniLink) miniLink.href = timedUrl(seconds);
+  }
 
   function markActive(link) {
     if (lastChip) lastChip.classList.remove("active");
@@ -45,6 +55,7 @@
     document.body.classList.remove("has-mini-player");
     if (lastChip) lastChip.classList.remove("active");
     lastChip = null;
+    miniLink = null;
     if (!el) return;
     if (p && p.pauseVideo) { try { p.pauseVideo(); } catch (e) {} }
     var frame = el.querySelector("#mini-frame");
@@ -78,17 +89,33 @@
     ext.rel = "noopener";
     ext.setAttribute("aria-label", "Abrir en YouTube");
     ext.innerHTML = '<svg class="icon" width="16" height="16"><use href="/static/icons.svg#i-external-link"/></svg>';
+    var minimize = document.createElement("button");
+    minimize.type = "button";
+    minimize.className = "btn btn-icon btn-sm mini-minimize";
+    minimize.setAttribute("aria-expanded", "true");
+    minimize.setAttribute("aria-label", "Minimizar reproductor");
+    minimize.innerHTML = '<svg class="icon" width="16" height="16"><use href="/static/icons.svg#i-chevron-down"/></svg>';
+    minimize.addEventListener("click", function () {
+      var collapsed = mini.classList.toggle("collapsed");
+      minimize.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      minimize.setAttribute("aria-label", collapsed ? "Expandir reproductor" : "Minimizar reproductor");
+    });
     var close = document.createElement("button");
     close.type = "button";
     close.className = "btn btn-icon btn-sm";
     close.setAttribute("aria-label", "Cerrar reproductor");
     close.innerHTML = '<svg class="icon" width="16" height="16"><use href="/static/icons.svg#i-x"/></svg>';
     close.addEventListener("click", closeMini);
-    head.append(title, ext, close);
+    head.append(title, ext, minimize, close);
     var frame = document.createElement("div");
     frame.id = "mini-frame";
     frame.className = "mini-frame";
-    mini.append(head, frame);
+    miniLink = document.createElement("a");
+    miniLink.className = "mini-open";
+    miniLink.target = "_blank";
+    miniLink.rel = "noopener";
+    miniLink.innerHTML = '<svg class="icon" width="14" height="14" aria-hidden="true"><use href="/static/icons.svg#i-external-link"/></svg><span>Abrir este momento en YouTube</span>';
+    mini.append(head, frame, miniLink);
     document.body.appendChild(mini);
     document.body.classList.add("has-mini-player");
     loadApi();
@@ -110,6 +137,7 @@
       } else {
         pending = seconds;
       }
+      setMiniTime(seconds);
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && mini && !document.querySelector("dialog[open]")) closeMini();
