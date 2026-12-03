@@ -34,6 +34,11 @@ _ESCAPES = {
 }
 
 
+def backup_path(path: Path) -> Path:
+    """Copia que `save_config` deja junto al archivo antes de reescribirlo."""
+    return path.with_name(path.name + ".bak")
+
+
 def read_config(path: Path) -> dict[str, Any]:
     """Contenido crudo del TOML. `{}` si el archivo no existe."""
     if not path.exists():
@@ -145,7 +150,7 @@ def save_config(path: Path, data: dict[str, Any]) -> None:
             # Que el mensaje muestre la ruta real y no la del temporal.
             raise ConfigError(str(exc).replace(str(tmp), str(path))) from None
         if path.exists():
-            shutil.copy2(path, path.with_name(path.name + ".bak"))
+            shutil.copy2(path, backup_path(path))
         write_atomic(path, text)
     finally:
         tmp.unlink(missing_ok=True)

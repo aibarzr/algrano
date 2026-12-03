@@ -342,6 +342,20 @@ dialog[open]::backdrop { background: rgba(0, 0, 0, 0.6); transition-duration: 20
 .save-bar .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .save-bar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--space-8); background: linear-gradient(to bottom, transparent, var(--bg-canvas)); pointer-events: none; }
 .settings-form { padding-bottom: var(--space-4); }
+.settings-form .save-note { margin: 0; min-width: 0; }
+.settings-form .card-active { border-color: var(--color-accent-primary); }
+.settings-form .badge-active { margin-left: var(--space-2); background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.settings-form .badge-override { background: var(--color-warn-bg); color: var(--color-warn); }
+.settings-form .override-note { margin-top: var(--space-2); }
+.settings-form .override-note .badge { display: inline-block; margin-bottom: var(--space-1); }
+.settings-form .override-note .field-hint { margin-top: 0; }
+.settings-form .field-error { font: 500 12px/1.4 var(--font-body); color: var(--color-error); margin: var(--space-1) 0 0; }
+.settings-form .field input[aria-invalid="true"], .settings-form .field select[aria-invalid="true"] { border-color: var(--color-error); }
+.settings-form .others { margin: var(--space-4) 0; }
+.settings-form .others > summary { cursor: pointer; font: 500 13px/1.4 var(--font-body); color: var(--text-secondary); padding: var(--space-2) 0; }
+.settings-form .others .card { margin-top: var(--space-4); }
+.settings-library { margin-bottom: var(--space-6); }
+.settings-library > h2:first-child { margin: 0 0 var(--space-2); }
 
 /* pages: library */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -393,7 +407,6 @@ input[type=number].lib-limit { width: 160px; }
   .lib-thumb { width: 96px; height: 54px; }
   .lib-counts { white-space: normal; }
   .lib-table td.lib-title > a { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .lib-table .chip-tag { display: none; }
 }
 .jobs-list th:first-child, .jobs-list td:first-child { padding-left: 0; }
 .callout code, .field-hint { overflow-wrap: anywhere; }
@@ -559,3 +572,57 @@ details.options.nested { margin: 0 0 var(--space-3); }
 /* ---- ajustes: clasificación con IA (fuera del formulario de configuración) ---- */
 .settings-relabel { margin-top: var(--space-8); }
 .settings-relabel > h2:first-child { margin: 0 0 var(--space-2); }
+
+/* ---- jobs: lista, detalle y recuperación ---- */
+.jobs-section { margin: var(--space-6) 0 var(--space-2); font-size: 16px; }
+.jobs-scope { margin: 0 0 var(--space-3); font-size: 13px; }
+.job-rows { list-style: none; margin: 0 0 var(--space-6); padding: 0; border-top: 1px solid var(--border-default); }
+.job-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-default); min-width: 0; }
+.job-row-main { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.job-row-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text-primary); }
+.job-row-main .badge { flex: none; }
+.job-row-sub { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); font-size: 13px; }
+.job-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.job-action-form { margin: 0; }
+.job-outcome { margin: 0 0 var(--space-4); font-size: 14px; color: var(--text-secondary); }
+.job-outcome b { color: var(--text-primary); }
+.job-current { margin: var(--space-2) 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.job-note { margin: var(--space-3) 0 0; font-size: 13px; }
+.job-details { margin: var(--space-4) 0; }
+.job-details > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-3); }
+.job-meta-wide { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.act-short { display: none; }
+@media (max-width: 639px) {
+  .act-long { display: none; }
+  .act-short { display: inline; }
+  .job-row-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+/* ---- explorador de la biblioteca ---- */
+.lib-explore { margin-top: var(--space-2); }
+.lib-explore .lib-section-title:first-child { margin-top: var(--space-6); }
+.lib-results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0 var(--space-3); }
+.lib-results-count { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
+.lib-sort { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.lib-sort label { color: var(--text-muted); font-size: 13px; }
+.lib-sort select { width: auto; padding: 4px 12px; font-size: 13px; }
+.lib-active { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.chip-removable { display: inline-flex; align-items: center; gap: var(--space-1); cursor: default; background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.chip-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; color: inherit; }
+@media (hover: hover) and (pointer: fine) { .chip-x:hover { background: var(--border-strong); text-decoration: none; } }
+.label-panel-note { margin: var(--space-3) 0 0; font-size: 13px; }
+.tag-filter { max-width: 260px; margin-bottom: var(--space-2); }
+.lib-empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pager-top { justify-content: flex-start; margin: 0 0 var(--space-3); }
+.lib-rowmeta { display: none; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.lib-rowmeta a { color: inherit; }
+.lib-table .lib-col-date { white-space: nowrap; }
+@media (max-width: 640px) {
+  .lib-table thead { display: none; }
+  .lib-table, .lib-table tbody, .lib-table tr, .lib-table td { display: block; width: 100%; }
+  .lib-table td.lib-title { max-width: none; padding: var(--space-3) 0; }
+  .lib-table td.lib-col-channel, .lib-table td.lib-col-date, .lib-table td.lib-col-status { display: none; }
+  .lib-rowmeta { display: block; }
+  .lib-table .chip-cat { display: none; }
+  .lib-table .chips-inline { flex-wrap: nowrap; overflow: hidden; }
+  .lib-table .chips-inline .chip-tag { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+}

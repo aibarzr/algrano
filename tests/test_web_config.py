@@ -116,10 +116,12 @@ def test_get_shows_effective_values_and_origins(client, config_path, monkeypatch
     assert response.status_code == 200
     html = response.text
     assert "env-model" in html
-    assert "variable ALGRANO_CODEX_MODEL" in html
-    assert str(config_path) in html
-    assert "por defecto" in html
-    assert "Ejecutable " in html
+    assert "ALGRANO_CODEX_MODEL" in html
+    assert "Controlado por variable de entorno" in html
+    assert html.count("Controlado por") == 1
+    assert "Ejecutable encontrado (no comprueba la sesión ni la cuota)" in html or (
+        "Ejecutable no encontrado" in html
+    )
     assert 'action="/ajustes"' in html
 
 
@@ -156,7 +158,7 @@ def test_post_success_saves_and_redirects(client, config_path):
     }
 
     followed = client.get("/ajustes?ok=1")
-    assert "Configuración guardada" in followed.text
+    assert "Guardado. El próximo trabajo usará: motor <b>Claude" in followed.text
 
 
 @pytest.mark.parametrize(
@@ -206,17 +208,85 @@ def test_form_post_keeps_labels(client, config_path):
     assert read_config(config_path) == {"harness": "claude", "labels": LABELS}
 
 
-def test_settings_hosts_library_relabel(client):
+def test_settings_hosts_library_relabel_above_engines(client):
     html = client.get("/ajustes").text
-    section = html.split('class="card settings-relabel"', 1)[1]
-    assert "Etiquetar síntesis sin clasificar" in section and "Reclasificar todo" in section
+    section = html.split('class="card settings-library"', 1)[1].split("</section>", 1)[0]
+    assert "Gestión de la biblioteca" in html
+    assert "Etiquetar síntesis sin clasificar" in section
     assert 'action="/trabajos/reclasificar"' in section
-    assert section.index("Etiquetar síntesis sin clasificar") > 0
-    assert html.index("</form>") < html.index('class="card settings-relabel"')
+    assert html.index('class="card settings-library"') < html.index('action="/ajustes"')
 
 
-def test_saved_notice_shows_file_name_not_full_path(client, config_path):
+def test_library_confirm_states_count_engine_and_background_job(client):
+    html = client.get("/ajustes").text
+    assert "Se reclasificarán 0 síntesis con Codex" in html
+    assert "editadas a mano se conservan" in html
+    assert "trabajo en segundo plano" in html
+
+
+def test_active_engine_card_comes_first_and_others_are_collapsed(client, config_path):
+    config_path.write_text('harness = "claude"\n', encoding="utf-8")
+
+    html = client.get("/ajustes").text
+
+    assert html.index("card-active") < html.index('<details class="others"')
+    details = html.split('<details class="others"', 1)[1]
+    assert html.index("Motor activo") < html.index('<details class="others"')
+    assert "Codex" in details and "Antigravity" in details
+    assert "Claude" not in details.split("</details>", 1)[0]
+
+
+def test_override_badge_only_on_overridden_fields(client, config_path, monkeypatch):
+    config_path.write_text('harness = "claude"\n\n[codex]\nmodel = "gpt-file"\n', encoding="utf-8")
+    monkeypatch.setenv("ALGRANO_CODEX_MODEL", "env-model")
+
+    html = client.get("/ajustes").text
+
+    assert html.count("badge-override") == 1
+    assert "no se usa" in html
+
+
+def test_dotenv_override_uses_dotenv_badge(client, config_path, tmp_path):
+    config_path.write_text('[codex]\nmodel = "gpt-file"\n', encoding="utf-8")
+    (tmp_path / ".env").write_text("ALGRANO_CODEX_MODEL=dot-model\n", encoding="utf-8")
+
+    html = client.get("/ajustes").text
+
+    assert "Controlado por .env" in html
+    assert "ALGRANO_CODEX_MODEL" in html
+
+
+def test_save_warning_names_file_and_backup(client, config_path):
+    html = client.get("/ajustes").text
+    note = html.split('class="field-hint save-note"', 1)[1].split("</p>", 1)[0]
+    assert "se pierden los comentarios" in note
+    assert ">algrano.toml<" in note
+    assert str(config_path.with_name("algrano.toml.bak")) in note
+
+
+def test_success_warns_when_saved_value_is_overridden_by_env(client, monkeypatch):
+    monkeypatch.setenv("ALGRANO_CODEX_MODEL", "env-model")
+    client.post("/ajustes", data=_form(**{"codex.model": "m1"}), follow_redirects=False)
+
     html = client.get("/ajustes?ok=1").text
-    notice = html.split('class="callout callout-ok"', 1)[1].split("</div>", 1)[0]
-    assert "<code" in notice and ">algrano.toml<" in notice
-    assert f">{config_path}<" not in notice
+
+    assert "ALGRANO_CODEX_MODEL" in html
+    assert "sobrescribe un valor guardado" in html
+
+
+@pytest.mark.parametrize(
+    ("overrides", "field"),
+    [
+        ({"codex.reasoning_effort": "ultra"}, "codex-reasoning_effort"),
+        ({"timeout": "-5"}, "timeout"),
+        ({"claude.timeout": "0"}, "claude-timeout"),
+    ],
+)
+def test_validation_error_is_next_to_field(client, overrides, field):
+    response = client.post("/ajustes", data=_form(**overrides))
+
+    assert response.status_code == 400
+    assert f'aria-describedby="err-{field}"' in response.text
+    assert f'id="err-{field}"' in response.text
+    assert 'aria-invalid="true"' in response.text
+    assert "No se guardó. Corrige los campos marcados." in response.text
