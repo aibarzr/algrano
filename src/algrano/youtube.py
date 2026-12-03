@@ -95,14 +95,16 @@ def meta_from_info(info: dict[str, Any]) -> VideoMeta:
     )
 
 
-def select_track(meta: VideoMeta, lang: str | None) -> Track:
+def select_track(meta: VideoMeta, lang: str | None, origin: str | None = None) -> Track:
     """Si lang: idiomas candidatos [lang]; si no: ['es', 'en'].
     Para cada candidato en orden: pista manual exacta, manual regional (lang-XX), auto exacta,
-    auto regional. Lanza NoSubtitlesError(mensaje, available_langs=sorted(set(lang de tracks)))."""
+    auto regional. Con `origin` ("manual" | "auto") se prueba primero ese tipo de pista (y se cae
+    en el otro si no existe). Lanza NoSubtitlesError(mensaje, available_langs=[idiomas])."""
     candidates = [lang] if lang else ["es", "en"]
+    origins = ("auto", "manual") if origin == "auto" else ("manual", "auto")
     for candidate in candidates:
-        for origin in ("manual", "auto"):
-            pool = [t for t in meta.tracks if t.origin == origin]
+        for kind in origins:
+            pool = [t for t in meta.tracks if t.origin == kind]
             for track in pool:
                 if track.lang == candidate:
                     return track

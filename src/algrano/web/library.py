@@ -12,8 +12,8 @@ from typing import Any
 
 from algrano import labels as labels_mod
 from algrano.labels import ChannelProfile
-from algrano.models import Summary, Transcript
-from algrano.render import format_timestamp, point_links
+from algrano.models import Segment, Summary, Transcript
+from algrano.render import format_timestamp, point_link_groups, point_links
 from algrano.slugs import slugify
 from algrano.storage import (
     Store,
@@ -22,7 +22,7 @@ from algrano.storage import (
     summary_json_path,
     transcript_path,
 )
-from algrano.urls import canonical_video_url
+from algrano.urls import canonical_video_url, timestamp_url
 from algrano.web.timefmt import fecha
 
 STATUSES = ("summarized", "pending", "no_subtitles", "failed")
@@ -305,6 +305,66 @@ def _tracks(store: Store, channel_dir: Path, video_slug: str) -> list[tuple[str,
     return store.summary_tracks(channel_dir, video_slug)
 
 
+BLOCK_MAX_MS = 25_000  # ventana máxima de un bloque de transcripción
+BLOCK_SENTENCE_MS = 10_000  # a partir de aquí un bloque puede cerrarse en un final de frase
+_SENTENCE_END = (".", "?", "!", "…", "。")
+_MARKER = re.compile(r"\[[^\]]*\]|[♪♫]+")
+MIN_VERBAL_WORDS = 80
+
+
+def transcript_blocks(
+    segments: list[Segment],
+    cited: set[int],
+    seg_cids: dict[int, list[str]],
+    url: str,
+) -> list[dict[str, Any]]:
+    """Agrupa segmentos de 1-3 s en bloques de frase/párrafo (~10-25 s) con marca de tiempo."""
+    groups: list[list[Segment]] = []
+    for seg in segments:
+        if groups:
+            cur = groups[-1]
+            span = seg.start_ms - cur[0].start_ms
+            ends = cur[-1].text.rstrip().endswith(_SENTENCE_END)
+            if span >= BLOCK_MAX_MS or (span >= BLOCK_SENTENCE_MS and ends):
+                groups.append([])
+        else:
+            groups.append([])
+        groups[-1].append(seg)
+    blocks = []
+    for group in groups:
+        first = group[0]
+        cites: list[str] = []
+        for seg in group:
+            for cid in seg_cids.get(seg.id, []):
+                if cid not in cites:
+                    cites.append(cid)
+        blocks.append(
+            {
+                "id": first.id,
+                "label": format_timestamp(first.start_ms),
+                "seconds": max(first.start_ms, 0) // 1000,
+                "url": timestamp_url(url, first.start_ms),
+                "cited": any(seg.id in cited for seg in group),
+                "cites": " ".join(cites),
+                "segments": [
+                    {"id": seg.id, "text": seg.text, "cited": seg.id in cited} for seg in group
+                ],
+            }
+        )
+    return blocks
+
+
+def insufficient_verbal_content(segments: list[Segment]) -> bool:
+    """Pocas palabras habladas o casi todo marcadores tipo [Música]."""
+    if not segments:
+        return True
+    verbal = sum(len(_MARKER.sub(" ", s.text).split()) for s in segments)
+    if verbal < MIN_VERBAL_WORDS:
+        return True
+    marked = sum(1 for s in segments if not _MARKER.sub(" ", s.text).strip())
+    return marked / len(segments) >= 0.6
+
+
 def video_detail(
     store: Store, channel_slug: str, video_slug: str, track_key: str | None = None
 ) -> dict[str, Any] | None:
@@ -328,12 +388,30 @@ def video_detail(
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
-    def enrich(point) -> dict:
+    seg_cids: dict[int, list[str]] = {}
+
+    def enrich(point, section: str, index: int) -> dict:
         links = point_links(transcript, point)
-        return {
-            "text": point.text,
-            "links": [{"label": a, "seconds": b, "url": c} for a, b, c in links],
-        }
+        groups = point_link_groups(transcript, point)
+        out = []
+        for j, ((label, seconds, url), group) in enumerate(zip(links, groups, strict=False)):
+            cid = f"cit-{section}{index}-{j}"
+            for seg in group:
+                seg_cids.setdefault(seg.id, []).append(cid)
+            out.append(
+                {
+                    "label": label,
+                    "seconds": seconds,
+                    "url": url,
+                    "cid": cid,
+                    "segment_id": group[0].id,
+                }
+            )
+        return {"text": point.text, "links": out}
+
+    overview = [enrich(p, "o", i) for i, p in enumerate(summary.overview)]
+    key_points = [enrich(p, "k", i) for i, p in enumerate(summary.key_points)]
+    examples = [enrich(p, "e", i) for i, p in enumerate(summary.examples)]
 
     cited = {
         sid
@@ -343,6 +421,7 @@ def video_detail(
     ids = {s.id for s in transcript.segments}
     cited &= ids
     video_id = info.get("video_id") or transcript.video_id
+    url = info.get("url") or transcript.url
     words = len(summary.central_idea.split()) + sum(
         len(p.text.split()) for p in (*summary.overview, *summary.key_points, *summary.examples)
     )
@@ -367,7 +446,7 @@ def video_detail(
         "slug": video_slug,
         "video_id": video_id,
         "title": info.get("title") or transcript.title,
-        "url": info.get("url") or transcript.url,
+        "url": url,
         "date_label": format_date(info.get("upload_date")),
         "duration": format_timestamp(int(info["duration"]) * 1000)
         if isinstance(info.get("duration"), int)
@@ -389,20 +468,13 @@ def video_detail(
         "auto": transcript.origin == "auto",
         "legacy": not summary.overview,
         "central_idea": summary.central_idea,
-        "overview": [enrich(p) for p in summary.overview],
-        "key_points": [enrich(p) for p in summary.key_points],
-        "examples": [enrich(p) for p in summary.examples],
+        "origin": transcript.origin,
+        "overview": overview,
+        "key_points": key_points,
+        "examples": examples,
         "cited": cited,
-        "segments": [
-            {
-                "id": s.id,
-                "label": format_timestamp(s.start_ms),
-                "seconds": max(s.start_ms, 0) // 1000,
-                "text": s.text,
-                "cited": s.id in cited,
-            }
-            for s in transcript.segments
-        ],
+        "insufficient": insufficient_verbal_content(transcript.segments),
+        "blocks": transcript_blocks(transcript.segments, cited, seg_cids, url),
     }
 
 

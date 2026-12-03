@@ -177,6 +177,7 @@ async def create_job(request: Request):
     params = {
         "url": values.get("url", ""),
         "lang": values.get("lang"),
+        "subtitle_kind": values.get("subtitle_kind"),
         "refresh_summary": values.get("refresh_summary", "") not in ("", "0", "false"),
         "refresh_labels": values.get("refresh_labels", "") not in ("", "0", "false"),
         "limit": values.get("limit"),

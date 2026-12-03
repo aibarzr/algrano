@@ -51,6 +51,8 @@ def update_progress(progress: dict[str, int], line: str) -> bool:
     return progress != before
 
 
+KINDS = ("manual", "auto")
+
 def current_title(line: str) -> str | None:
     """Título del vídeo en curso a partir de una línea `[n/total] título`."""
     match = _POSITION_RE.match(line)
@@ -209,6 +211,7 @@ class JobManager:
         stored = {
             "url": url,
             "lang": p.get("lang"),
+            "subtitle_kind": p["subtitle_kind"] if p.get("subtitle_kind") in KINDS else None,
             "refresh_summary": bool(p.get("refresh_summary")),
             "refresh_labels": bool(p.get("refresh_labels")),
             "limit": limit if kind == "channel" else None,
@@ -365,6 +368,7 @@ class JobManager:
                     youtube=youtube,
                     llm=llm,
                     lang=p["lang"],
+                    **({"subtitle_kind": p["subtitle_kind"]} if p.get("subtitle_kind") else {}),
                     refresh_summary=p["refresh_summary"],
                     refresh_labels=p.get("refresh_labels", False),
                     labels_settings=labels_settings,
