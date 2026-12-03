@@ -70,6 +70,8 @@ def _retry_fields(job: Job) -> list[tuple[str, str]]:
             "model": p.get("model"),
             "reasoning_effort": p.get("reasoning_effort"),
             "timeout": p.get("timeout"),
+            # Lista separada por comas, tal como la acepta create_job.
+            "video_ids": ",".join(p["video_ids"]) if p.get("video_ids") else None,
         }
     return [(k, str(v)) for k, v in keys.items() if v not in (None, "")]
 

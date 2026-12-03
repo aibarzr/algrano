@@ -428,14 +428,15 @@ def test_status_column_only_when_not_summarized(labeled):
 
 def test_video_page_chips_and_form(labeled):
     html = labeled.get("/c/demo/video-legacy").text
-    assert 'href="/categoria/cocina"' in html and 'href="/t/pasta"' in html
+    assert 'href="/?categoria=cocina"' in html and 'href="/?tag=pasta"' in html
     assert ">manual<" in html and "/etiquetas" in html
     assert "Sin clasificar" in labeled.get("/c/demo/suelto").text
 
 
 def test_channel_page_labels_and_pivot(labeled):
     html = labeled.get("/c/demo").text
-    assert "categoria/tecnologia" in html and "#pasta" in html
+    assert 'href="/?categoria=tecnologia"' in html and 'href="/?tag=pasta"' in html
+    assert "#pasta" in html
     assert "Posible cambio" not in html  # 1 excepción: por debajo del umbral
 
 

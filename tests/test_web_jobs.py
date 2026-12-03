@@ -691,7 +691,7 @@ def test_failed_missing_language_offers_retry_per_language(tmp_path):
     job = app.state.jobs.submit({"url": VIDEO, "lang": "es"})
     wait(app.state.jobs, job.id)
     page = client.get(f"/trabajos/{job.id}").text
-    assert "Reintentar en en" in page and "Reintentar en fr" in page
+    assert "Reintentar en inglés" in page and "Reintentar en francés" in page
     assert 'action="/trabajos"' in page and 'name="lang" value="fr"' in page
     assert 'name="lang" value="es"' not in page
     assert f'name="url" value="{VIDEO}"' in page
@@ -730,6 +730,19 @@ def test_provider_stop_actions(tmp_path):
     page = client.get(f"/trabajos/{job.id}").text
     assert "Reanudar pendientes" in page and "Cambiar de motor" in page
     assert "/nuevo?url=" in page
+
+
+def test_retry_keeps_channel_video_scope(tmp_path):
+    def stopped(url, **kw):
+        return ChannelRunResult(summarized=1, pending=2, stopped_by_provider=True)
+
+    app = make_app(tmp_path, process_channel=stopped)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": CHANNEL, "video_ids": ["aaaaaaaaaaa", "bbbbbbbbbbb"]})
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert 'name="video_ids" value="aaaaaaaaaaa,bbbbbbbbbbb"' in page
+    assert "/nuevo?" in page and "video_ids=aaaaaaaaaaa%2Cbbbbbbbbbb" in page
 
 
 def test_job_not_found_links(tmp_path):

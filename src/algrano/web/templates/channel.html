@@ -23,13 +23,13 @@
 
 {% if profile and profile.dominant %}
 <p class="lib-habitual"><span class="eyebrow">TEMÁTICA HABITUAL</span>
-  <a class="chip chip-cat" href="/categoria/{{ dominant_slug }}">{{ profile.dominant }}</a>
+  <a class="chip chip-cat" href="/?{{ {'categoria': dominant_slug}|urlencode }}">{{ profile.dominant }}</a>
   {% if profile.n %}<span class="num">{{ profile.share }} de los últimos {{ profile.n }} vídeos clasificados</span>{% endif %}
   {% if profile.pinned %}<span class="badge">fijada</span>{% endif %}
 </p>
 {% endif %}
 {% if profile and profile.pivot %}
-<div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/categoria/{{ pivot_slug }}">{{ profile.pivot.category }}</a>.
+<div class="callout callout-warn" role="note">Posible cambio de temática: los últimos vídeos tratan sobre <a href="/?{{ {'categoria': pivot_slug}|urlencode }}">{{ profile.pivot.category }}</a>.
   {% if pivot_videos %}<span class="pivot-videos">Vídeos que lo motivan:
     {% for pv in pivot_videos %}<a href="{{ pv.href }}">{{ pv.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</span>{% endif %}
 </div>
