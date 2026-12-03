@@ -19,7 +19,8 @@
 El logotipo se compone de dos elementos indisociables en su versión principal:
 
 1. **Wordmark (`algrano`):** Tipografía geométrica *Plus Jakarta Sans ExtraBold* (`800`), en caja baja y con interletrado compacto (`-0.03em`) que refuerza visualmente la idea de compresión de datos.
-2. **El Punto de Foco (Isotipo):** Sustituye al punto gramatical convencional. Consiste en un círculo en verde esmeralda (`#10B981`) atravesado por **tres haces convergentes** que simbolizan las tres fuentes de entrada (vídeo, audio y texto) confluyendo en un único punto central de síntesis.
+2. **El Punto de Foco (Isotipo):** Sustituye al punto gramatical convencional. Consiste en un círculo en verde esmeralda (`#10B981`) con un grabado calado: **cinco haces** que entran desde la izquierda (a 0°, ±24° y ±48°) y convergen en un **núcleo circular de síntesis** situado a la derecha del centro. Los haces son cortes, no trazos: dejan ver el fondo, así que el isotipo funciona igual sobre fondo claro u oscuro.
+   * **Proporción con el wordmark:** el diámetro del círculo mide 0,54 veces la altura de la x; queda separado de la «o» 0,06 veces la altura de la x y su centro está 0,2 veces la altura de la x por encima de la línea base, de modo que asoma ligeramente por debajo de ella.
 
 ---
 
@@ -50,7 +51,7 @@ Para garantizar la legibilidad e impacto visual, debe respetarse un margen libre
 * **Margen mínimo:** $1X$ en los cuatro lados (superior, inferior, izquierdo y derecho).
 
 ### 4.2 Tamaños Mínimos de Reproducción
-Por debajo de estas dimensiones los tres haces interiores del isotipo pierden definición:
+Por debajo de estas dimensiones los haces interiores del isotipo pierden definición:
 
 * **Logotipo completo (`algrano.`):**
   * Digital: `88px` de ancho (altura aproximada de `20px`).
