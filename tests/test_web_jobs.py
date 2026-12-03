@@ -288,13 +288,13 @@ def test_jobs_list_shows_titles_and_relative_time(tmp_path):
     wait(app.state.jobs, v.id)
     wait(app.state.jobs, c.id)
     page = client_for(app).get("/trabajos").text
-    assert ">Me at the zoo</td>" in page
-    assert ">Mi Canal</td>" in page
-    assert f'title="{VIDEO}"' in page
+    assert ">Me at the zoo</a>" in page
+    assert ">Mi Canal</a>" in page
+    assert VIDEO not in page
     assert "ahora</time>" in page
     unknown = app.state.jobs.submit({"url": "https://www.youtube.com/@otro"})
     wait(app.state.jobs, unknown.id)
-    assert ">https://www.youtube.com/@otro</td>" in client_for(app).get("/trabajos/tabla").text
+    assert "Canal de YouTube (@otro)" in client_for(app).get("/trabajos/tabla").text
 
 
 def test_htmx_submit_error_returns_fragment(tmp_path):
@@ -359,7 +359,7 @@ def test_active_jobs_fragment(tmp_path):
     job = app.state.jobs.submit({"url": VIDEO})
     text = client.get("/trabajos/activos").text
     assert "activity-dot" in text and "sr-only" in text and ">1</span>" in text
-    assert "1 trabajo en curso" in text
+    assert "1 en curso" in text
     release.set()
     wait(app.state.jobs, job.id)
     assert client.get("/trabajos/activos").text == ""
@@ -433,7 +433,7 @@ def test_relabel_job_scopes(tmp_path, body, scope, back):
     assert seen["force"] is ("force" in body)
     page = client.get(f"/trabajos/{job_id}")
     assert "Reclasificar" in page.text and "clasificados" in page.text
-    assert "ETIQUETAS" in client.get("/trabajos").text
+    assert "Reclasificar" in client.get("/trabajos").text
 
 
 def test_relabel_job_provider_stop(tmp_path):
@@ -598,3 +598,111 @@ def test_sse_status_event_reflects_cancel_requested(tmp_path):
         body = "".join(response.iter_text())
     assert body.count("event: status") >= 2
     assert "Cancelación solicitada" in body.split("event: done")[0]
+
+
+def test_list_splits_active_history_and_counter(tmp_path):
+    release = threading.Event()
+
+    def fake_video(url, **kw):
+        release.wait(5)
+        return VideoResult("jNQXAC9IVRw", "summarized", summary_path="x.md")
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    first = app.state.jobs.submit({"url": VIDEO})
+    app.state.jobs.submit({"url": "https://www.youtube.com/watch?v=aaaaaaaaaaa"})
+    deadline = time.monotonic() + 5
+    while first.status != "running" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    text = client.get("/trabajos/activos").text
+    assert "1 en curso · 1 en cola" in text
+    page = client.get("/trabajos").text
+    assert "Activos" in page and "Historial" not in page
+    assert "Vídeo de YouTube (jNQXAC9IVRw)" in page
+    release.set()
+    wait(app.state.jobs, first.id)
+    page = client.get("/trabajos/tabla").text
+    assert "Historial" in page and "se pierde al reiniciar el servidor" in page
+
+
+def test_channel_current_video_and_outcome(tmp_path):
+    release = threading.Event()
+
+    def fake_channel(url, **kw):
+        kw["log"]("[2/3] Mi vídeo actual")
+        release.wait(5)
+        return ChannelRunResult(summarized=1, no_subtitles=1, failed=1)
+
+    app = make_app(tmp_path, process_channel=fake_channel)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    deadline = time.monotonic() + 5
+    while not job.current_video and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert "Ahora: Mi vídeo actual" in client.get(f"/trabajos/{job.id}").text
+    release.set()
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "<b>3</b> revisados" in page
+    assert "<b>1</b> con síntesis" in page and "<b>1</b> sin subtítulos" in page
+    assert "<b>1</b> fallido" in page
+    assert "<summary>Parámetros</summary>" in page and "<summary>Registro</summary>" in page
+    assert page.index("revisados") < page.index("<summary>Parámetros</summary>")
+
+
+def test_failed_missing_language_offers_retry_per_language(tmp_path):
+    msg = "No hay subtítulos compatibles (es) para este vídeo. Idiomas disponibles: en, fr."
+
+    def fake_video(url, **kw):
+        return VideoResult("jNQXAC9IVRw", "no_subtitles", reason=msg)
+
+    app = make_app(tmp_path, process_video=fake_video)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": VIDEO, "lang": "es"})
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "Reintentar en en" in page and "Reintentar en fr" in page
+    assert 'action="/trabajos"' in page and 'name="lang" value="fr"' in page
+    assert 'name="lang" value="es"' not in page
+    assert f'name="url" value="{VIDEO}"' in page
+
+
+def test_generic_failure_retry_and_cancel_resume(tmp_path):
+    def boom(url, **kw):
+        raise RuntimeError("x")
+
+    app = make_app(tmp_path, process_video=boom)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": VIDEO, "refresh_summary": True})
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert ">Reintentar</button>" in page and 'name="refresh_summary" value="1"' in page
+    resp = client.post(
+        "/trabajos",
+        content=f"url={VIDEO}&refresh_summary=1",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    app.state.jobs.get(job.id).status = "cancelled"
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "Los resúmenes completados se conservan" in page and ">Reanudar</button>" in page
+
+
+def test_provider_stop_actions(tmp_path):
+    def stopped(url, **kw):
+        return ChannelRunResult(summarized=1, pending=2, stopped_by_provider=True)
+
+    app = make_app(tmp_path, process_channel=stopped)
+    client = client_for(app)
+    job = app.state.jobs.submit({"url": CHANNEL})
+    wait(app.state.jobs, job.id)
+    page = client.get(f"/trabajos/{job.id}").text
+    assert "Reanudar pendientes" in page and "Cambiar de motor" in page
+    assert "/nuevo?url=" in page
+
+
+def test_job_not_found_links(tmp_path):
+    page = client_for(make_app(tmp_path)).get("/trabajos/nada").text
+    assert 'href="/"' in page and "Ir a la biblioteca" in page
+    assert "síntesis guardadas siguen en la biblioteca" in page
